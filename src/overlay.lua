@@ -83,8 +83,10 @@ local function render(live)
          (S.unsaved and tr(" · 未保存"," · unsaved") or ""),S.on and mint or gray)
     if S.on then line(304,state,gold) end
     line(341,tr("F6 隐藏   F7 标记推荐   F8 暗牌保护","F6 hide   F7 mark   F8 privacy"),gray)
-    line(370,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
-        or tr("暗牌保护关 · 分数仅供参考","Privacy off · estimates only"),gold)
+    if A.audit and A.audit.miss then
+        line(370,tr("上手估分有误 · 实得 ","Last mismatch ")..num(A.audit.actual),gold)
+    else line(370,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
+        or tr("暗牌保护关 · 分数仅供参考","Privacy off · estimates only"),gold) end
     local pick=A.picks[A.page]
     if pick then
         gfx.origin()

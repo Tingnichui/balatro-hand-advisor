@@ -195,3 +195,18 @@ for i,c in ipairs(G.jokers.cards) do
 end
 assert(not s.err)
 print("PASS: Blueprint scoring and protected copy target")
+
+G.play.cards={}
+tick(24)
+assert(a.current)
+BHA_audit("start")
+BHA_audit("end",a.current.lo)
+assert(a.audit and not a.audit.miss)
+local auditLog=""
+love.filesystem.getInfo=function()end
+love.filesystem.append=function(_,v) auditLog=v end
+BHA_audit("start")
+BHA_audit("end",123456)
+assert(a.audit.miss and auditLog:find("123456"))
+a.audit=nil
+print("PASS: submission/settlement audit and mismatch logging")

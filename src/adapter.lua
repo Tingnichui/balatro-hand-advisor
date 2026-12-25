@@ -6,6 +6,8 @@ local function clone(t)
     return setmetatable(out,getmetatable(t))
 end
 
+-- All simulator writes already land in private copies. Avoid copying them twice.
+DV.SIM.manage_state=function() end
 local function score(live, ids, row)
     local game=live.GAME
     local blind=game.blind
@@ -17,7 +19,7 @@ local function score(live, ids, row)
     G.GAME.blind=clone(blind)
     G.GAME.hands=DV.SIM.deep_copy(game.hands)
     G.GAME.pseudorandom=clone(game.pseudorandom)
-    G.GAME.current_round=DV.SIM.deep_copy(game.current_round)
+    G.GAME.current_round=clone(game.current_round)
     G.hand.highlighted={}
     G.hand.cards={}
     local use={}

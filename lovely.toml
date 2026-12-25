@@ -8,3 +8,19 @@ dump_lua = false
 target = "main.lua"
 position = "append"
 sources = ["advisor.lua"]
+
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "G.FUNCS.play_cards_from_highlighted = function(e)"
+position = "after"
+match_indent = true
+payload = "if BHA_audit then pcall(BHA_audit, 'start') end"
+
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "check_and_set_high_score('hand', hand_chips*mult)"
+position = "before"
+match_indent = true
+payload = "if BHA_audit then pcall(BHA_audit, 'end', math.floor(hand_chips*mult)) end"

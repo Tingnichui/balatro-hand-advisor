@@ -24,6 +24,15 @@ spec=tomllib.loads((base/'lovely.toml').read_text())['patches'][0]['copy']
 assert spec['target']=='main.lua' and spec['position']=='append'
 mod=(base/spec['sources'][0]).read_text(encoding='utf8')
 lua.compile(read('main')+mod)
+events=read('functions/state_events')
+for rule in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
+    pat=rule['pattern']
+    key=pat['pattern']
+    assert sum(line.strip()==key for line in events.splitlines())==1
+    pair=[key,pat['payload']]
+    if pat['position']=='before':pair.reverse()
+    events=events.replace(key,'\n'.join(pair))
+lua.compile(events)
 lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,S=S,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
 lua.execute("CardArea={}")
 lua.execute(function('cardarea','function CardArea:align_cards('))
