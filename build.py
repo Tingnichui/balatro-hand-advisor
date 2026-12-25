@@ -16,6 +16,11 @@ parts=['\ndo','local function installAdvisor()', 'local G, DV',
        'local function pseudorandom(_, low, high) return low and high and low or 0.5 end']
 for file in ('Init','Engine','Utils','Jokers/_Vanilla'):
     source=upstream('src/'+file+'.lua')
+    if file=='Utils':
+        # Removing a Bonus enhancement drops its temporary chips. Permanent chips are separate.
+        old='bonus = (card_data.ability and card_data.ability.bonus or 0) + (center.config.bonus or 0)'
+        assert source.count(old)==1
+        source=source.replace(old,'bonus = center.config.bonus or 0')
     if file=='Engine':
         # The upstream blind check reads env.poker_hands, but init only stores the name.
         source=source.replace('DV.SIM.env.scoring_name = hand_name','DV.SIM.env.scoring_name = hand_name; DV.SIM.env.poker_hands = poker_hands')
@@ -25,11 +30,11 @@ for name in sources:
     parts.append((root/'src'/name).read_text(encoding='utf8'))
 parts.extend(['end','installAdvisor()','end',''])
 files={'advisor.lua':'\n'.join(parts),'upstream-LICENCE':upstream('LICENCE')}
-for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PLAN.md','docs/RELEASE.md','analysis/review.py']+['src/'+n for n in sources]:
+for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PLAN.md','docs/RELEASE.md','docs/PLAYTEST.md','analysis/review.py']+['src/'+n for n in sources]:
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):
     files['upstream/src/'+name+'.lua']=upstream('src/'+name+'.lua')
-with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.20.0-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.29.0-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name,data in files.items():
         path=dest/name
         path.parent.mkdir(parents=True,exist_ok=True)

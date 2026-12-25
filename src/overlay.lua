@@ -1,4 +1,5 @@
 autoScore=function(actual)
+    pcall(market.track,_G.G,actual)
     if not pcall(pilot.settle,actual) then pilot.stop("score log failed") end
 end
 local mouseDown=love.mousepressed
@@ -287,7 +288,7 @@ love.update=function(dt)
     if not fine then A.tip=nil;A.tipError=errTip end
     if A.tip then
         local okNote,note=pcall(function()return conversion(_G.G,A.tip.target,profile(_G.G))end)
-        if okNote and note then table.insert(A.tip.lines,{text=note,accent=true}) end
+        if okNote and note then table.insert(A.tip.lines,math.min(2,#A.tip.lines+1),{text=note,accent=true}) end
     end
     local economyOk,econErr=pcall(economyTick,_G.G)
     if not economyOk then A.budget=nil;A.economyError=econErr end

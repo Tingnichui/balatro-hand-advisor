@@ -132,12 +132,14 @@ local function discardPlans(v,base,limit)
 end
 local function discard(v,base,need)
     local deck=pool(v.deck.cards)
+    local rescue=v.GAME.current_round.hands_left==1 and base.hi<need
     local plans=discardPlans(v,base,math.min(5,#deck))
     local best
     for _,ids in ipairs(plans) do
         local k=#ids
         local total=count(#deck,k)
         local exact=total*subsets(#v.hand.cards)<=1200
+        local peak=0
         local hits,sum,worst,n,types=0,0,math.huge,0,{}
         local function trial(drawn,remaining)
             local hand={unpack(v.hand.cards)}
@@ -148,6 +150,7 @@ local function discard(v,base,need)
             round.discards_used=(round.discards_used or 0)+1
             local play=bestPlay(sim,nil,options(sim,exact))
             n=n+1
+            peak=math.max(peak,play.hi)
             sum=sum+play.lo
             worst=math.min(worst,play.lo)
             if play.lo>=need then hits=hits+1 end
@@ -175,16 +178,16 @@ local function discard(v,base,need)
         end
         local mode,m=nil,0
         for name,t in pairs(types) do if t>m then mode,m=name,t end end
-        local r={ids=ids,rate=hits/n,mean=sum/n,worst=worst,name=mode,freq=m/n,n=n,exact=exact}
+        local r={ids=ids,rescue=rescue,peak=peak,rate=hits/n,mean=sum/n,worst=worst,name=mode,freq=m/n,n=n,exact=exact}
         if not best or r.rate>best.rate or (r.rate==best.rate and
-            (r.mean>best.mean or r.mean==best.mean and r.worst>best.worst)) then best=r end
+            ((rescue and r.peak>best.peak) or ((not rescue or r.peak==best.peak) and (r.mean>best.mean or r.mean==best.mean and r.worst>best.worst)))) then best=r end
     end
     if best then
         best.keep={}
         local dropped={}
         for _,i in ipairs(best.ids) do dropped[i]=true end
         for i=1,#v.hand.cards do if not dropped[i] then best.keep[#best.keep+1]=i end end
-        if best.rate>0 or best.mean>base.lo then return best end
+        if rescue or best.rate>0 or best.mean>base.lo then return best end
     end
 end
 local function discardTick(live)

@@ -39,7 +39,7 @@ for rule in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
     events=events.replace(key,'\n'.join(pair))
     targets[path]=events
 for code in targets.values(): lua.compile(code)
-lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,pilot=pilot,slot=slot,profile=profile,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
+lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={sim=DV.SIM,discard=discard,market=market,budget=budget,A=A,pilot=pilot,slot=slot,profile=profile,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
 lua.execute("CardArea={}")
 for fn in ['align_cards','unhighlight_all','add_to_highlighted']:
     lua.execute(function('cardarea','function CardArea:'+fn+'('))
@@ -52,7 +52,7 @@ lua.execute((root/'tests/versions.lua').read_text(encoding='utf8'))
 lua.execute((root/'tests/negative.lua').read_text(encoding='utf8'))
 
 buttons=read('functions/button_callbacks')
-for name in ['can_sell_card','can_skip_booster','can_buy','can_discard','can_play','can_select_card','can_open','can_reroll','can_use_consumeable']:
+for name in ['can_redeem','can_sell_card','can_skip_booster','can_buy','can_discard','can_play','can_select_card','can_open','can_reroll','can_use_consumeable']:
     i=buttons.index('G.FUNCS.'+name+' = function')
     for end in re.finditer(r'(?m)^ *end *$',buttons[i:]):
         try:
@@ -63,3 +63,4 @@ for name in ['can_sell_card','can_skip_booster','can_buy','can_discard','can_pla
         break
     assert lua.globals().G.FUNCS[name],name
 lua.execute((root/'tests/pilot.lua').read_text(encoding='utf8'))
+lua.execute((root/'tests/market.lua').read_text(encoding='utf8'))

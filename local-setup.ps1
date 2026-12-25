@@ -31,8 +31,8 @@ if (Test-Path -LiteralPath (Join-Path $Game 'version.dll')) {throw 'Check existi
 if ((Get-FileHash -LiteralPath $Loader).Hash -ne $sha) {throw 'Unexpected Lovely binary.'}
 $owns=!(Test-Path -LiteralPath $dll)
 if (!$owns -and (Get-FileHash -LiteralPath $dll).Hash -ne $sha) {throw 'Another loader is already installed.'}
-$bundle=Join-Path $PSScriptRoot 'BalatroHandAdvisor-0.20.0-alpha.zip'
-if (!(Test-Path -LiteralPath $bundle)) {$bundle=Join-Path $PSScriptRoot 'dist\BalatroHandAdvisor-0.20.0-alpha.zip'}
+$bundle=Join-Path $PSScriptRoot 'BalatroHandAdvisor-0.29.0-alpha.zip'
+if (!(Test-Path -LiteralPath $bundle)) {$bundle=Join-Path $PSScriptRoot 'dist\BalatroHandAdvisor-0.29.0-alpha.zip'}
 $stage=Join-Path (Split-Path $Mods -Parent) "Advisor-stage-$stamp"
 if (Test-Path -LiteralPath $stage) {throw 'Stage already exists.'}
 Expand-Archive -LiteralPath $bundle -DestinationPath $stage

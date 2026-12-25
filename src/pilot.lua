@@ -8,7 +8,7 @@ local function row(area)
         local b=c.base or {}
         local id=b.suit and (b.suit..":"..tostring(b.id)) or keyOf(c)
         out[#out+1]=c.facing=="back" and "?" or
-            (id..(slot(c)>0 and "+" or "")..(c.debuff and "!" or "")..(c.cost and "@"..c.cost or ""))
+            (id..(b.suit and (":"..tostring(c.ability.effect or "")..":"..tostring(c.seal or "")) or "")..(slot(c)>0 and "+" or "")..(c.edition and ":"..tostring(c.edition.type or "edition") or "")..(c.debuff and "!" or "")..(c.cost and "@"..c.cost or ""))
     end
     return table.concat(out,",")
 end
@@ -37,6 +37,11 @@ local function log(kind,detail,actual)
         row(v.consumeables),row(v.shop_booster),row(v.shop_vouchers),v.jokers.config.card_limit or 0,
         (g.blind and g.blind.name) or "",(g.blind and g.blind.chips) or 0,
         math.floor(1000*(love.timer.getTime()-(P.since or love.timer.getTime())))}
+    t[29]=P.run or P.id
+    t[30]=P.plan and table.concat(P.plan.trace,";") or ""
+    t[31]=r.reroll_cost or ""
+    t[32]=P.plan and P.plan.kind or ""
+    t[33]=g.interest_cap or 25
     for i,x in ipairs(t) do t[i]=tostring(x):gsub("[\t\r\n]"," ") end
     local info=love.filesystem.getInfo(P.path)
     assert(not info or info.size<16777216,"log full")
@@ -54,7 +59,7 @@ end
 local function stop(reason)
     P.on=false
     P.message=reason
-    P.wait=nil
+    P.wait,P.purchase,P.sim=nil,nil,nil
     P.score=nil
     if P.id and (not pcall(log,"stop",reason) or not pcall(report,reason)) then P.message=L("日志写入失败","Log unavailable") end
     P.id,P.game,P.rolled=nil,nil,nil
@@ -66,10 +71,14 @@ function P.toggle(v)
         (v.STAGE and v.STAGES and v.STAGE~=v.STAGES.RUN) then return end
     local now=love.timer.getTime()
     P.id=tostring(os.time()).."-"..math.floor(now*1000)
+    if P.lastGame~=v.GAME then
+        P.lastGame,P.run=v.GAME,P.id
+    end
+    P.plan=nil
     P.stats,P.scored,P.misses={},0,0
     P.on,P.game,P.count,P.since,P.state=true,v.GAME,0,now,nil
     P.action,P.message,P.lo,P.hi=nil,nil,nil,nil
-    if not pcall(log,"start","v0.20.0") then stop(L("日志写入失败","Log unavailable")) end
+    if not pcall(log,"start","v0.29.0") then stop(L("日志写入失败","Log unavailable")) end
 end
 function P.settle(actual)
     if P.on and P.score then
@@ -98,6 +107,105 @@ local function send(v,name,why,done,e,check)
     P.since=love.timer.getTime()
     if v.FUNCS[name](e)==false then stop("rejected: "..name) end
 end
+local function use(v,c,why,check)
+    local area=c.area
+    local state=v.STATE
+    if not area or c:check_use() then return end
+    send(v,"use_card",why,function()return c.area~=area or v.STATE~=state end,{config={ref_table=c}},check)
+end
+local function apply(v,c,ids)
+    local h=v.hand
+    if ids then
+        if #h.highlighted>0 then return stop("manual selection") end
+        for _,i in ipairs(ids) do h:add_to_highlighted(h.cards[i],true) end
+        if #h.highlighted~=#ids or not c:can_use_consumeable() then
+            h:unhighlight_all()
+            return stop("target unavailable")
+        end
+    end
+    return use(v,c,localized(c)..(ids and " #"..table.concat(ids,",") or ""),"can_use_consumeable")
+end
+local function pack(v)
+    if #items(v.pack_cards)==0 then return end
+    if v.STATE==v.STATES.TAROT_PACK or v.STATE==v.STATES.SPECTRAL_PACK then
+        if #items(v.hand)==0 and v.hand.config.card_limit>0 then return end
+    end
+    local c=A.tip and A.tip.pick
+    if not A.tip then return end
+    if not c or c.area~=v.pack_cards then
+        return send(v,"skip_booster",L("无合适目标","Skip pack"),function()return not v.pack_cards or #items(v.pack_cards)==0 or v.STATE==v.STATES.SHOP end,nil,"can_skip_booster")
+    end
+    if c.ability.set=="Joker" or v.STATE==v.STATES.STANDARD_PACK then
+        return use(v,c,localized(c),"can_select_card")
+    end
+    local ids=market.targets(v,c)
+    if not ids and not market.simple(v,c) then return stop("pack changed") end
+    return apply(v,c,ids)
+end
+local function shop(v)
+    local nextButton=button(v.shop,"next_round_button","toggle_shop")
+    if not nextButton or not v.shop_jokers then return end
+    local g=v.GAME
+    local free=v.jokers.config.card_limit-#v.jokers.cards
+    local plan=budget(v)
+    P.plan=plan
+    local c=plan.card
+    if P.purchase then
+        c=P.purchase
+        if c.area~=v.shop_jokers or free<1 or c.cost>g.dollars then return stop("offer changed") end
+        plan.kind="buy"
+        P.purchase=nil
+    else
+        for _,held in ipairs(items(v.consumeables)) do
+            if market.simple(v,held) and held:can_use_consumeable() then
+                plan.kind="use"
+                return apply(v,held)
+            end
+        end
+    end
+    if plan.kind=="swap" then
+        if c.area~=v.shop_jokers or c.cost>g.dollars or free~=0 then return stop("offer changed") end
+        local victim
+        for _,j in ipairs(v.jokers.cards) do
+            if j.debuff and market.replaceable(v,j) then victim=j;break end
+        end
+        if not victim then
+            local key=signature(v)..tostring(c)..":"..c.cost
+            if not P.sim or P.sim.key~=key then
+                P.sim={key=key,co=coroutine.create(function()return shopEstimate(v,c,market.replaceable)end)}
+            end
+            if P.sim.co then slice(P.sim);return end
+            local r=P.sim.result
+            if not r or not r.victim or r.after<=r.before*1.15 then
+                market.skipped[c]=true
+                log("reject","swap under 15% or unknown")
+                return
+            end
+            victim=r.victim
+            table.insert(plan.trace,"swap="..r.before.."->"..r.after)
+        end
+        if victim.area~=v.jokers or not market.replaceable(v,victim) or not victim:can_sell_card() then return stop("protected") end
+        P.purchase=c
+        return send(v,"sell_card",localized(victim).." → "..localized(c),
+            function()return victim.area~=v.jokers and #v.jokers.cards<v.jokers.config.card_limit end,
+            {config={ref_table=victim}},"can_sell_card")
+    elseif plan.kind=="buy" then
+        if c.area~=v.shop_jokers or c.cost>g.dollars then return stop("offer changed") end
+        local dest=c.ability.set=="Joker" and v.jokers or v.consumeables
+        if #dest.cards>=dest.config.card_limit+slot(c) then return stop("full") end
+        return send(v,"buy_from_shop",localized(c),function()return c.area==dest end,{config={ref_table=c}},"can_buy")
+    elseif plan.kind=="pack" or plan.kind=="voucher" then
+        if c.area~=(plan.kind=="pack" and v.shop_booster or v.shop_vouchers) then return stop("offer changed") end
+        return use(v,c,plan.why,plan.kind=="pack" and "can_open" or "can_redeem")
+    elseif plan.kind=="roll" then
+        local old=v.shop_jokers.cards[1]
+        market.rolls=market.rolls+1
+        return send(v,"reroll_shop",plan.why,function()
+            return v.shop_jokers and v.shop_jokers.cards[1] and v.shop_jokers.cards[1]~=old end,nil,"can_reroll")
+    end
+    if plan.review then return stop(L("满槽，请评估替换","Review replacement")) end
+    return send(v,"toggle_shop",plan.why,function()return v.STATE~=v.STATES.SHOP end,nextButton)
+end
 local function hand(v)
     if A.pause then return stop("pause: "..A.pause) end
     for _,area in ipairs({v.hand,v.jokers}) do
@@ -105,12 +213,18 @@ local function hand(v)
     end
     if not A.active or A.next or S.job or (S.status=="wait" and #v.jokers.cards>=2 and S.start and love.timer.getTime()-S.start<0.4) or A.need<=0 or
        (A.discard and A.discard.co) then return end
+    if #v.hand.highlighted==0 then
+        for _,c in ipairs(items(v.consumeables)) do
+            local ids=market.targets(v,c)
+            if ids then return apply(v,c,ids) end
+        end
+    end
     local best=A.picks[1]
     if A.failed or not best or (A.discard and A.discard.err) then return stop("no reliable play") end
     local d=A.discard and A.discard.result
     local r=v.GAME.current_round
-    local drop=d and best.lo<A.need and d.mean>best.lo*1.15 and
-        (best.lo*r.hands_left<A.need or d.rate>=0.45)
+    local drop=d and best.lo<A.need and (d.rescue or
+        (d.mean>best.lo*1.15 and (best.lo*r.hands_left<A.need or d.rate>=0.45)))
     A.page=1
     if not selectCards(v,drop) then return stop("selection changed") end
     local n=r.discards_left
@@ -127,118 +241,25 @@ local function risky(c)
     local k=keyOf(c)
     return k=="j_dagger" or k=="j_madness" or k=="j_ceremonial_dagger"
 end
-local function usable(c)
-    return not (risky(c) or keyOf(c)=="j_credit_card" or c.ability.eternal or c.ability.rental or c.ability.perishable or c.debuff or c.facing=="back")
-end
-local function use(v,c,why,check)
-    local area=c.area
-    local state=v.STATE
-    if not area or c:check_use() then return end
-    send(v,"use_card",why,function()return c.area~=area or v.STATE~=state end,{config={ref_table=c}},check)
-end
-local function consumable(v,c)
-    local k=keyOf(c)
-    if c.debuff or c.facing=="back" then return false end
-    return c.ability.set=="Planet" or k=="c_black_hole" or k=="c_temperance" or
-        (k=="c_hermit" and v.GAME.dollars>=10) or
-        ((k=="c_judgement" or k=="c_soul") and #v.jokers.cards<v.jokers.config.card_limit)
-end
-local function pack(v)
-    local best,high=nil,-1
-    for _,c in ipairs(items(v.pack_cards)) do
-        if c.facing~="back" and (consumable(v,c) or c.ability.set=="Joker" and usable(c) or v.STATE==v.STATES.STANDARD_PACK) then
-            local n=rankOffer(v,c,true)
-            if n>high then best,high=c,n end
-        end
-    end
-    if #items(v.pack_cards)==0 then return end
-    if v.STATE==v.STATES.STANDARD_PACK and high<60 then
-        return send(v,"skip_booster",L("跳过普通牌","Skip plain cards"),function()return v.STATE~=v.STATES.STANDARD_PACK end,nil,"can_skip_booster")
-    end
-    if not best or high<=0 then return stop(L("卡包需手选","Choose pack card")) end
-    use(v,best,localized(best),(best.ability.set=="Joker" or v.STATE==v.STATES.STANDARD_PACK) and "can_select_card" or "can_use_consumeable")
-end
-local function shop(v)
-    local nextButton=button(v.shop,"next_round_button","toggle_shop")
-    if not nextButton or not v.shop_jokers then return end
-    local g=v.GAME
-    local free=v.jokers.config.card_limit-#v.jokers.cards
-    local reserve=#v.jokers.cards<2 and 0 or math.min(25,math.floor(g.dollars/5)*5)
-    for _,c in ipairs(items(v.consumeables)) do
-        if consumable(v,c) and c:can_use_consumeable() then
-            return use(v,c,localized(c),"can_use_consumeable")
-        end
-    end
-    local best,value=nil,0
-    for _,c in ipairs(items(v.shop_jokers)) do
-        if c.area==v.shop_jokers and c.ability.set=="Joker" and usable(c) and free+slot(c)>0
-            and c.cost<=g.dollars-reserve then
-            local n=rankOffer(v,c,false)-c.cost*2
-            if n>value and (n>=43 or #v.jokers.cards<2) then best,value=c,n end
-        end
-    end
-    if best then
-        return send(v,"buy_from_shop",localized(best),function()return best.area==v.jokers end,
-            {config={ref_table=best}},"can_buy")
-    end
-    for _,c in ipairs(items(v.shop_booster)) do
-        local k=c.config.center.kind
-        if c.cost<=g.dollars-reserve and ((k=="Buffoon" and free>0) or
-            (k=="Celestial" and #v.jokers.cards>0)) then
-            return use(v,c,localized(c),"can_open")
-        end
-    end
-    -- The only automatic sale is a fully expired, unmodified Joker for an affordable upgrade.
-    if free==0 then
-        for _,offer in ipairs(items(v.shop_jokers)) do
-            if offer.area==v.shop_jokers and offer.ability.set=="Joker" and usable(offer) and
-                slot(offer)==0 and offer.cost<=g.dollars-reserve and rankOffer(v,offer,false)>=70 then
-                for _,old in ipairs(v.jokers.cards) do
-                    if old.ability.perishable and old.ability.perish_tally==0 and old.debuff and
-                        not old.edition and not old.ability.eternal and old.facing~="back" and old.area==v.jokers and
-                        old:can_sell_card() then
-                        return send(v,"sell_card",L("已失效 ","Expired ")..localized(old),
-                            function()return old.area~=v.jokers and #v.jokers.cards<v.jokers.config.card_limit end,
-                            {config={ref_table=old}},"can_sell_card")
-                    end
-                end
-            end
-        end
-    end
-    local cost=g.current_round.reroll_cost
-    if free>0 and cost and cost<=g.dollars-25 and P.rolled~=v.shop then
-        P.rolled=v.shop
-        local old=v.shop_jokers.cards[1]
-        return send(v,"reroll_shop",L("保留 $25","Keep $25"),function()
-            return v.shop_jokers and v.shop_jokers.cards[1]~=old end,nil,"can_reroll")
-    end
-    if free==0 then
-        for _,c in ipairs(items(v.shop_jokers)) do
-            if c.ability.set=="Joker" and c.cost<=g.dollars and rankOffer(v,c,false)>=70 then
-                return stop(L("满槽，请评估替换","Review replacement"))
-            end
-        end
-    end
-    return send(v,"toggle_shop",L("保留资金","Save cash"),function()return v.STATE~=v.STATES.SHOP end,nextButton)
-end
 function P.tick(v)
     if not P.on then return end
     if not v or v.GAME~=P.game or not A.visible or UI.menu or UI.drag then return stop("interrupted") end
     local s,t=v.STATE,v.STATES
     local now=love.timer.getTime()
     if s==t.GAME_OVER or s==t.MENU then return stop(v.GAME.won and "won" or "ended") end
+    if s~=t.SHOP then P.sim=nil end
     if P.wait then
         if P.wait() then
             P.stats[P.action]=(P.stats[P.action] or 0)+1
             log("confirmed",P.message)
-            P.wait,P.lo,P.hi,P.state=nil,nil,nil,nil
+            P.wait,P.lo,P.hi,P.state,P.plan=nil,nil,nil,nil,nil
         elseif now-P.since>25 then return stop("timeout: "..P.action)
         else return end
     end
     if v.GAME.won then return stop("won") end
     if v.SETTINGS.paused or v.OVERLAY_MENU then return stop("paused") end
     if P.state~=s then P.state,P.since=s,now;return end
-    if now-P.since>25 and not (s==t.SELECTING_HAND and (A.next or S.job or (A.discard and A.discard.co))) then return stop("timeout: state "..s) end
+    if now-P.since>25 and not (P.sim and P.sim.co) and not (s==t.SELECTING_HAND and (A.next or S.job or (A.discard and A.discard.co))) then return stop("timeout: state "..s) end
     if now-P.since>90 then return stop("timeout: search") end
     local ctrl=v.CONTROLLER or {}
     if now-P.since<1.1 or v.STATE_COMPLETE==false or ctrl.locked or

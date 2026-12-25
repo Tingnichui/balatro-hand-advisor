@@ -98,7 +98,7 @@ local function conversion(live,c,p)
         collect(hold and weak or strong,function(x)return x.ability.set~="Enhanced" end)
     else return end
     if #list==0 then return L("暂不建议改牌","No clear target") end
-    return label..L(" · 手牌位 "," · hand #")..table.concat(list," ")
+    return label..L(" · 手牌位 "," · hand #")..table.concat(list," "),list
 end
 local function strategyText(live)
     local p=live and profile(live)

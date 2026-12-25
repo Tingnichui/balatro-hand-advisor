@@ -90,6 +90,7 @@ local function rankOffer(live,c,pack)
     if not r then return 0,L("效果待确认","Unknown effect") end
     return r[1]+(cfg.suit_conv and common(live)=="Flush" and 25 or 0),L(r[2],r[3])
 end
+local packPolicy
 local function panelList(live)
     local state=live.STATES
     local pack=live.pack_cards and (live.STATE==state.TAROT_PACK or live.STATE==state.PLANET_PACK or
@@ -97,6 +98,7 @@ local function panelList(live)
     local list={}
     local function add(c,i)
         local priority,why=rankOffer(live,c,pack)
+        if pack and packPolicy then priority,why=packPolicy(live,c,priority,why) end
         list[#list+1]={c=c,position=i,priority=priority,reason=why,hover=hovering(live,c)}
     end
     if pack then
@@ -122,7 +124,7 @@ local function panelList(live)
         lines[#lines+1]={text=(rec and "★ " or "").."#"..r.position.." "..localized(r.c).." · "..r.reason,accent=rec}
     end
     if pack and list[1].priority<35 then lines[#lines+1]={text=L("风险较高，可跳过","Consider skipping")} end
-    return {title=pack and L("卡包建议 · 可选 ","Pack · picks ")..n or L("卡牌分析","Card advice"),lines=lines,target=target}
+    return {title=pack and L("卡包建议 · 可选 ","Pack · picks ")..n or L("卡牌分析","Card advice"),lines=lines,pick=pack and list[1].priority>=35 and list[1].c,target=target}
 end
 local function adviceTick(live)
     A.tip=nil

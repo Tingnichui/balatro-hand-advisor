@@ -5,7 +5,8 @@ _G.BHA_audit=function(phase,actual)
     local previous=pending
     pending=nil
     if phase=="end" and actual then
-        pcall(recordHand,live,actual,previous)
+        local ok,why=pcall(recordHand,live,actual,previous)
+        if not ok then print("[Hand Advisor history]",why) end
         if autoScore then autoScore(actual) end
     end
     if phase=="start" then

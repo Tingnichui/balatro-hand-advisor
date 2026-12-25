@@ -34,7 +34,7 @@ local function followUp(v,row,first,refill)
     end
     return bestPlay(nextHand,row,options(nextHand,#kept<=5)).lo
 end
-local function shopEstimate(live,offer)
+local function shopEstimate(live,offer,eligible)
     local game=live.GAME
     local cost=offer.cost or 0
     local choices={{row=live.jokers.cards,cash=game.dollars,sum=0}}
@@ -46,7 +46,7 @@ local function shopEstimate(live,offer)
     local function add(i)
         local row={unpack(live.jokers.cards)}
         local old=i and row[i]
-        if old and (slot(old)>0 or old.ability.eternal or handRules[keyOf(old)]) then return end
+        if old and ((eligible and not eligible(live,old)) or slot(old)>0 or old.ability.eternal or handRules[keyOf(old)]) then return end
         local cap=limit+slot(offer)
         local cash=game.dollars-cost
         if old then

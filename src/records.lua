@@ -56,10 +56,13 @@ end
 local function recordHand(live,actual,previous)
     local g=live.GAME
     if not g.round_resets or type(actual)~="number" then return end
+    local back=g.selected_back_key or g.selected_back
+    if type(back)=="table" then back=back.name or back.key end
+    back=back or "unknown"
     if H.game~=g then
         H.game,H.current=g,nil
-        local id=safeText(table.concat({live.SETTINGS.profile or 1,g.pseudorandom.seed or "unknown",
-            g.stake or 1,g.selected_back_key or g.selected_back.name},":"))
+        local id=safeText(table.concat({live.SETTINGS.profile or 1,(g.pseudorandom or {}).seed or "unknown",
+            g.stake or 1,back},":"))
         if H.resume then
             for i,r in ipairs(H.rows) do
                 if r.id==id and r.state~="lost" and r.state~="endless" then
@@ -68,7 +71,7 @@ local function recordHand(live,actual,previous)
             end
         end
         H.resume=false
-        H.current=H.current or {time=os.time(),id=id,deck=safeText(g.selected_back_key or g.selected_back.name),
+        H.current=H.current or {time=os.time(),id=id,deck=safeText(back),
             state="open",hands=0,total=0,high=0,name="",checked=0,miss=0}
         table.insert(H.rows,1,H.current)
         H.rows[51]=nil
