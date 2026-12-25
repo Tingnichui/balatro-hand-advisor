@@ -19,7 +19,7 @@ G.GAME={hands={},blind={chips=300,debuff_hand=Blind.debuff_hand},chips=0,dollars
     used_vouchers={},selected_back={name="Red Deck"}}
 for name,v in pairs({["High Card"]={5,1},Pair={10,2},["Two Pair"]={20,2},
     ["Three of a Kind"]={30,3},["Full House"]={40,4},Flush={35,4},Straight={30,4},
-    ["Straight Flush"]={100,8},["Four of a Kind"]={60,7}}) do
+    ["Five of a Kind"]={120,12},["Flush House"]={140,14},["Flush Five"]={160,16},["Straight Flush"]={100,8},["Four of a Kind"]={60,7}}) do
     G.GAME.hands[name]={chips=v[1],mult=v[2],played=0,played_this_round=0,level=1}
 end
 function deal()

@@ -6,4 +6,4 @@ advisor.lua wraps them in a private scope, supplies isolated state and a
 non-game random placeholder, and adds a search and display layer. Only
 the min/max channels are used. No game code or Lovely binary is distributed.
 
-The build also passes the hand classification table to the blind check.
+The integration uses a private Joker lookup, bypasses duplicate state backups within isolated snapshots, and passes the hand classification table to the blind check.

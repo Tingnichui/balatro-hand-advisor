@@ -101,5 +101,5 @@ local function jointTick(live)
         local selected,picks=A.selected~="",A.picks
         A.joint={key=key,co=coroutine.create(function()return joint(live,base,selected,picks)end)}
     end
-    if A.joint.co then slice(A.joint) end
+    if A.joint.co and not (A.discard and A.discard.co) then slice(A.joint) end
 end

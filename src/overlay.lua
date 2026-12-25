@@ -33,6 +33,11 @@ local function render(live)
     if not font then makeFont() end
     local w,h=gfx.getDimensions()
     local s=math.min(w/1500,h/900)
+    -- Keep the score panel above the active hand, including raised cards.
+    if A.active and live and live.ROOM and live.hand and live.hand.T then
+        local top=(live.ROOM.T.y+live.hand.T.y-(live.HIGHLIGHT_H or 0))*live.TILESCALE*live.TILESIZE
+        if top>h*0.42 then s=math.min(s,math.max(h/1450,(top-h*0.265-6)/403)) end
+    end
     gfx.origin()
     gfx.setScissor()
     gfx.translate(w-386*s,h*0.265)
@@ -157,7 +162,7 @@ local function render(live)
         gfx.rectangle("fill",0,0,372,forecast.result and 133 or 45,12,12)
         local r=forecast.result
         if r then
-            line(8,tr("建议弃位  ","Discard # ")..table.concat(r.ids,"  "),mint)
+            line(8,tr("弃 ","Drop ")..table.concat(r.ids," ")..tr("   留 ","   Keep ")..table.concat(r.keep or {}," "),mint)
             line(39,(r.exact and tr("枚举 ","Exact ") or tr("抽样 ","Sample "))..r.n..
                 tr(" 次 · 下手达标 "," · clear ")..string.format("%.0f%%",r.rate*100),white)
             line(70,tr("常见首选 ","Top play ")..(cn and names[r.name] or r.name)..string.format(" %.0f%%",r.freq*100),white)

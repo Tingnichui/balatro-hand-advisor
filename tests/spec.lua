@@ -306,3 +306,48 @@ G.STATE=2
 tick(1)
 assert(not a.boss)
 print("PASS: Boss refresh, exposure, paired simulation, Chicot, scene exit")
+
+-- Full-size fixture: 8 held, 44 unknown, 7 jokers. Do not consume live RNG.
+G.jokers.cards={plus,mul}
+plus.states.hover.is=false
+for i=3,7 do G.jokers.cards[i]=joker("j_credit_card") end
+G.jokers.config.card_limit=7
+G.hand.cards=cards
+G.hand.config.card_limit=8
+G.playing_cards={unpack(cards)}
+G.deck.cards={}
+local used={}
+for _,c in ipairs(cards) do used[c.base.suit..c.base.id]=true end
+for pos=1,52 do
+    local n=2+(pos-1)%13
+    local suit=({"Hearts","Clubs","Diamonds","Spades"})[math.ceil(pos/13)]
+    if not used[suit..n] then
+    local i=#G.deck.cards+1
+    local c={ability=cards[4].ability,base={id=n,nominal=n==14 and 11 or math.min(10,n),
+        suit=suit},T={x=0},
+        get_id=Card.get_id,is_suit=Card.is_suit,get_nominal=cards[1].get_nominal,sort_id=100+i}
+    G.playing_cards[#G.playing_cards+1]=c
+    G.deck.cards[i]=c
+    end
+end
+G.STATE=1
+G.GAME.current_round.discards_left=3
+G.GAME.blind.chips=100000
+for i,c in ipairs(cards) do c.highlighted=false end
+local oldRandom=math.random
+math.random=function()error("live RNG used by forecast")end
+tick(650)
+assert(not a.forecastError,a.forecastError)
+assert(a.discard and not a.discard.co and not a.discard.err,a.discard and a.discard.err)
+assert(a.joint and a.joint.result and not a.joint.result.full,a.joint and a.joint.err)
+assert(#G.deck.cards==44 and G.deck.cards[1].sort_id==101)
+G.STATE=3
+local offer=joker("j_joker",{set="Joker",mult=12})
+offer.states.hover={is=true}
+offer.cost=5
+G.shop_jokers.cards={offer}
+tick(350)
+assert(not a.discard and not a.joint)
+assert(a.shop and a.shop.result and a.shop.result.after>a.shop.result.before,a.shop and a.shop.err)
+math.random=oldRandom
+print("PASS: 8/44/7 scenario, Monte Carlo, approximate joint search, shop transition")

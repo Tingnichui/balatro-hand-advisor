@@ -179,7 +179,13 @@ local function discard(v,base,need)
         if not best or r.rate>best.rate or (r.rate==best.rate and
             (r.mean>best.mean or r.mean==best.mean and r.worst>best.worst)) then best=r end
     end
-    if best and (best.rate>0 or best.mean>base.lo) then return best end
+    if best then
+        best.keep={}
+        local dropped={}
+        for _,i in ipairs(best.ids) do dropped[i]=true end
+        for i=1,#v.hand.cards do if not dropped[i] then best.keep[#best.keep+1]=i end end
+        if best.rate>0 or best.mean>base.lo then return best end
+    end
 end
 local function discardTick(live)
     if not A.active or A.pause or not A.key or A.next or not A.picks[1] or
