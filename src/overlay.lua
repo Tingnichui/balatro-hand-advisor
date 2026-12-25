@@ -148,6 +148,20 @@ local function render(live)
         else line(8,forecast.co and tr("分析弃牌中","Analyzing discards") or
             forecast.err and tr("弃牌估算不可用","Unavailable") or tr("暂无更优弃法","No better discard found"),gray) end
     end
+    local j=A.joint and A.joint.result
+    if j then
+        gfx.origin()
+        gfx.translate(w-772*s,h*0.265+(forecast and 142*s or 0))
+        gfx.scale(s)
+        gfx.setColor(0.035,0.075,0.11,0.94)
+        gfx.rectangle("fill",0,0,372,j.changed and 108 or 46,12,12)
+        line(9,(j.full and tr("联合枚举 ","Exhaustive ") or tr("联合近似 ","Approx. "))..
+            (j.changed and range(j.lo,j.hi) or tr("未找到更优解","No improvement")),j.changed and mint or gray)
+        if j.changed then
+            line(41,tr("出牌顺序  ","Play # ")..table.concat(j.ids," "),white)
+            line(73,tr("小丑牌序  ","Jokers # ")..table.concat(j.order," "),gold)
+        end
+    end
     local pick=A.picks[A.page]
     if pick then
         gfx.origin()
@@ -182,7 +196,7 @@ love.update=function(dt)
         if not success then A.impacts=nil;A.impactError=err end
     else A.impacts=nil end
     if ok then
-        local worked,reason=pcall(function() discardTick(_G.G);shopTick(_G.G) end)
+        local worked,reason=pcall(function() discardTick(_G.G);shopTick(_G.G);jointTick(_G.G) end)
         if not worked then A.shop,A.discard=nil,nil;A.forecastError=reason end
     else A.shop,A.discard=nil,nil end
     if not ok then

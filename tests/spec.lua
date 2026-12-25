@@ -263,3 +263,27 @@ plus.states.hover.is=false
 tick(1)
 assert(not a.shop)
 print("PASS: matched shop samples, purchase, interest, replacement, eternal lock")
+
+G.STATE=1
+G.jokers.cards={mul,plus}
+cards[1].highlighted=false
+cards[2].highlighted=false
+G.hand.cards={cards[1],cards[2]}
+G.deck.cards={}
+if s.on then love.keypressed("f9") end
+tick(10)
+assert(a.joint.result,a.joint.err)
+local joint=a.joint.result
+assert(joint.full and joint.changed and joint.lo==312 and joint.order[1]==2)
+assert(G.jokers.cards[1]==mul and not cards[1].highlighted)
+G.jokers.cards={}
+cards[1].ability.x_mult=2
+cards[2].ability.mult=4
+cards[1].highlighted=true
+cards[2].highlighted=true
+tick(10)
+assert(a.joint.result.ids[1]==2 and a.joint.result.lo==312 and a.current.lo==208)
+assert(cards[1].T.x==1 and cards[2].T.x==2)
+cards[1].ability.x_mult=1
+cards[2].ability.mult=0
+print("PASS: independent joker and scoring card permutations, live order preserved")

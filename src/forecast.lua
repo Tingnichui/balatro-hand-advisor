@@ -71,7 +71,13 @@ local function options(v,full)
         if full then list[#list+1]=ids
         else
             local hand={}
-            for _,i in ipairs(ids) do hand[#hand+1]=v.hand.cards[i] end
+            for _,i in ipairs(ids) do local c=v.hand.cards[i]
+                if c.ability.effect=="Stone Card" and not c.vampired then
+                    c=clone(c)
+                    local id=-1000-i
+                    c.get_id=function()return id end
+                end
+                hand[#hand+1]=c end
             local name,_,_,scoring=v.FUNCS.get_poker_hand_info(hand)
             local info=v.GAME.hands[name]
             local chips=info.chips

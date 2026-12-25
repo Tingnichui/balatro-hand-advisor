@@ -8,7 +8,7 @@ end
 
 -- All simulator writes already land in private copies. Avoid copying them twice.
 DV.SIM.manage_state=function() end
-local function score(live, ids, row)
+local function score(live, ids, row, ordered)
     local game=live.GAME
     local blind=game.blind
     if not blind.disabled and blind.name=="The Hook" then return nil,"hook" end
@@ -46,14 +46,22 @@ local function score(live, ids, row)
         G.hand.cards[i]=c
         if use[i] then table.insert(G.hand.highlighted,c) end
     end
+    if ordered then
+        for position,i in ipairs(ids) do
+            local c=G.hand.cards[i]
+            c.T=clone(c.T)
+            c.T.x=position
+            G.hand.highlighted[position]=c
+        end
+    end
     local result=DV.SIM.run()
     if result.score.max<=0 then return nil,"blocked" end
     return {ids=ids, name=DV.SIM.env.scoring_name, lo=result.score.min,
             hi=result.score.max, cash=result.dollars}
 end
 
-local function preview(live, ids, row)
-    local ok,r,why=pcall(score,live,ids,row)
+local function preview(live, ids, row, ordered)
+    local ok,r,why=pcall(score,live,ids,row,ordered)
     G=nil
     if not ok then
         if A.lastError~=r then print("[Hand Advisor]",r) end
