@@ -1,0 +1,51 @@
+-- G and DV are private upvalues shared only by this bundle and its simulator.
+local A = {visible=true, protect=true, picks={}, page=0}
+local function clone(t)
+    local out={}
+    for k,v in pairs(t) do out[k]=v end
+    return setmetatable(out,getmetatable(t))
+end
+
+local function score(live, ids)
+    local game=live.GAME
+    local blind=game.blind
+    if not blind.disabled and blind.name=="The Hook" then return nil,"hook" end
+    G=clone(live)
+    G.GAME=clone(game)
+    G.hand=clone(live.hand)
+    G.GAME.blind=clone(blind)
+    G.GAME.hands=DV.SIM.deep_copy(game.hands)
+    G.GAME.pseudorandom=clone(game.pseudorandom)
+    G.GAME.current_round=DV.SIM.deep_copy(game.current_round)
+    G.hand.highlighted={}
+    G.hand.cards={}
+    local use={}
+    for _,i in ipairs(ids) do use[i]=true end
+    for i,card in ipairs(live.hand.cards) do
+        if card.ability.forced_selection and not use[i] then return nil,"forced" end
+        local c=clone(card)
+        -- Vanilla calls math.random for stone IDs. Use a distinct negative ID instead.
+        if card.ability.effect=="Stone Card" and not card.vampired then
+            local id=-1000-i
+            c.get_id=function() return id end
+        end
+        c.highlighted=use[i] or false
+        G.hand.cards[i]=c
+        if use[i] then table.insert(G.hand.highlighted,c) end
+    end
+    local result=DV.SIM.run()
+    if result.score.max<=0 then return nil,"blocked" end
+    return {ids=ids, name=DV.SIM.env.scoring_name, lo=result.score.min,
+            hi=result.score.max, cash=result.dollars}
+end
+
+local function preview(live, ids)
+    local ok,r,why=pcall(score,live,ids)
+    G=nil
+    if not ok then
+        if A.lastError~=r then print("[Hand Advisor]",r) end
+        A.lastError=r
+        return nil,"error"
+    end
+    return r,why
+end

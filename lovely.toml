@@ -1,0 +1,10 @@
+[manifest]
+version = "1.0.0"
+priority = 10
+dump_lua = false
+
+[[patches]]
+[patches.copy]
+target = "main.lua"
+position = "append"
+sources = ["advisor.lua"]

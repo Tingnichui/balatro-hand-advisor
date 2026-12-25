@@ -1,0 +1,116 @@
+local gfx=love.graphics
+local origUpdate,origDraw,origKey=love.update,love.draw,love.keypressed
+local font,cn
+local function makeFont()
+    local path=(os.getenv("WINDIR") or "C:/Windows").."/Fonts/msyh.ttc"
+    local f=io.open(path,"rb")
+    if f then
+        local data=f:read("*a")
+        f:close()
+        local ok,res=pcall(function()
+            return gfx.newFont(love.filesystem.newFileData(data,"msyh.ttc"),22)
+        end)
+        if ok then font,cn=res,true;return end
+    end
+    font=gfx.newFont(22)
+end
+local function tr(zh,en) return cn and zh or en end
+local function num(n)
+    if math.abs(n)>=1e7 then return string.format("%.3g",n) end
+    return tostring(n)
+end
+local function range(a,b)
+    return a==b and num(a) or num(a).."~"..num(b)
+end
+local names={["High Card"]="高牌",Pair="对子",["Two Pair"]="两对",["Three of a Kind"]="三条",
+    Straight="顺子",Flush="同花",["Full House"]="葫芦",["Four of a Kind"]="四条",
+    ["Straight Flush"]="同花顺",["Five of a Kind"]="五条",["Flush House"]="同花葫芦",["Flush Five"]="同花五条"}
+local mint={0.40,0.97,0.78}
+local gold={1,0.81,0.44}
+local white={0.92,0.96,1}
+local gray={0.70,0.78,0.86}
+local function render(live)
+    if not font then makeFont() end
+    local w,h=gfx.getDimensions()
+    local s=math.min(w/1500,h/900)
+    gfx.origin()
+    gfx.setScissor()
+    gfx.translate(w-386*s,h*0.265)
+    gfx.scale(s)
+    gfx.setFont(font)
+    local function line(y,msg,col,x,width)
+        gfx.setColor(unpack(col or white))
+        gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
+    end
+    gfx.setColor(0.035,0.075,0.11,0.94)
+    gfx.rectangle("fill",0,0,372,354,14,14)
+    line(12,tr("出牌助手","HAND ADVISOR").."    "..tr("还差 ","Need ")..num(A.need),mint)
+    if A.pause then
+        line(63,A.pause=="hidden" and tr("有暗牌，已暂停预览","Hidden cards: paused")
+             or tr("钩子随机弃牌，暂停预览","Hook: preview unavailable"),gold)
+    else
+        local r=A.current
+        local function name(v) return cn and names[v.name] or v.name end
+        if r then
+            line(53,name(r).."    "..range(r.lo,r.hi),r.lo>=A.need and mint or white)
+            local status=r.lo>=A.need and tr("预计达标","Likely clear") or
+                r.hi<A.need and tr("预计不足","Below target") or tr("看随机效果","Uncertain")
+            line(84,status.."     $"..range(r.cash.min,r.cash.max),gold)
+        else
+            local why={forced=tr("请带上强制选牌","Include forced card"),
+                blocked=tr("本手无分","No score"),error=tr("本手无法估算","Unavailable")}
+            line(56,why[A.why] or tr("选牌查看分数和收益","Select cards to preview"),gray)
+        end
+        line(127,tr("推荐 · 从左数牌位","Top picks · positions").."   "..A.done..
+             (A.next and "..." or (A.failed and " !" or "")),gray)
+        for i,v in ipairs(A.picks) do
+            local y=131+i*39
+            line(y,table.concat(v.ids," ").."   "..name(v),i==A.page and gold or white,16,177)
+            line(y,range(v.lo,v.hi),v.lo>=A.need and mint or white,201,155)
+        end
+    end
+    line(284,tr("F6 隐藏   F7 标记推荐   F8 暗牌保护","F6 hide   F7 mark   F8 privacy"),gray)
+    line(315,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
+        or tr("暗牌保护关 · 分数仅供参考","Privacy off · estimates only"),gold)
+    local pick=A.picks[A.page]
+    if pick then
+        gfx.origin()
+        gfx.setLineWidth(3*s)
+        gfx.setColor(unpack(gold))
+        for _,idx in ipairs(pick.ids) do
+            local c=live.hand.cards[idx]
+            if c and c.VT and live.ROOM then
+                local unit=live.TILESCALE*live.TILESIZE
+                local x=(live.ROOM.T.x+c.VT.x+c.VT.w*0.3)*unit
+                local y=(live.ROOM.T.y+c.VT.y)*unit
+                gfx.circle("fill",x,y-9*s,6*s)
+            end
+        end
+    end
+end
+love.update=function(dt)
+    origUpdate(dt)
+    local ok,err=pcall(update,_G.G)
+    if not ok then
+        A.active=false
+        if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
+    end
+end
+love.draw=function()
+    origDraw()
+    if not A.active or not A.visible then return end
+    gfx.push("all")
+    local ok,err=pcall(render,_G.G)
+    gfx.pop()
+    if not ok and err~=A.drawError then print("[Hand Advisor]",err);A.drawError=err end
+end
+love.keypressed=function(key,scan,repeatKey)
+    if key=="f6" or key=="f7" or key=="f8" then
+        if repeatKey then return end
+        if key=="f6" then A.visible=not A.visible
+        elseif key=="f8" then A.protect=not A.protect;A.key=nil;A.active=false
+        else A.page=(A.page+1)%(#A.picks+1) end
+        return
+    end
+    return origKey(key,scan,repeatKey)
+end
