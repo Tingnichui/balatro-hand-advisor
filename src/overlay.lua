@@ -43,6 +43,23 @@ local function render(live)
         gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
     end
     gfx.setColor(0.035,0.075,0.11,0.94)
+    if A.boss then
+        local b=A.boss
+        gfx.origin()
+        gfx.translate(w-386*s,12*s)
+        gfx.scale(s)
+        gfx.rectangle("fill",0,0,372,b.disabled and 85 or 165,14,14)
+        line(8,tr("Boss 预警 · "..b.rule[1],b.id),gold)
+        if b.disabled then line(42,tr("有奇科特，预计禁用 Boss","Chicot active"),mint);return end
+        line(40,tr(b.rule[2],"Plan for this Boss"),white)
+        line(72,(b.main and (tr("常用 ","Main ")..(cn and names[b.main] or b.main)) or "")..
+            (b.count and tr("  受影响 ","  Affected ")..b.count.."/"..b.total or ""),mint)
+        if b.result then
+            line(106,tr("8 手抽样 · 下限均值 ","8 samples · mean low ")..string.format("%+.1f%%",b.result),gold)
+        else line(106,b.co and tr("估算首手影响中","Estimating") or
+            tr("按当前牌组预警","Current deck"),gray) end
+        return
+    end
     if A.shop then
         gfx.rectangle("fill",0,0,372,248,14,14)
         line(12,tr("购买试算  $","Shop estimate  $")..num(A.shop.cost),mint)
@@ -196,7 +213,7 @@ love.update=function(dt)
         if not success then A.impacts=nil;A.impactError=err end
     else A.impacts=nil end
     if ok then
-        local worked,reason=pcall(function() discardTick(_G.G);shopTick(_G.G);jointTick(_G.G) end)
+        local worked,reason=pcall(function() discardTick(_G.G);shopTick(_G.G);jointTick(_G.G);bossTick(_G.G) end)
         if not worked then A.shop,A.discard=nil,nil;A.forecastError=reason end
     else A.shop,A.discard=nil,nil end
     if not ok then
@@ -206,7 +223,7 @@ love.update=function(dt)
 end
 love.draw=function()
     origDraw()
-    if not A.visible or not (A.active or A.shop) then return end
+    if not A.visible or not (A.active or A.shop or A.boss) then return end
     gfx.push("all")
     local ok,err=pcall(render,_G.G)
     gfx.pop()

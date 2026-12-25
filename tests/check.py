@@ -23,6 +23,9 @@ base=root/'dist/BalatroHandAdvisor'
 spec=tomllib.loads((base/'lovely.toml').read_text())['patches'][0]['copy']
 assert spec['target']=='main.lua' and spec['position']=='append'
 mod=(base/spec['sources'][0]).read_text(encoding='utf8')
+import re
+boss_keys={line.strip().split(' =')[0].strip() for line in read('game').splitlines() if re.match(r'\s*bl_\w+\s*=\s*\{',line) and 'boss' in line}
+assert len(boss_keys)==28 and all(k+'={' in mod for k in boss_keys)
 lua.compile(read('main')+mod)
 events=read('functions/state_events')
 for rule in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:

@@ -287,3 +287,22 @@ assert(cards[1].T.x==1 and cards[2].T.x==2)
 cards[1].ability.x_mult=1
 cards[2].ability.mult=0
 print("PASS: independent joker and scoring card permutations, live order preserved")
+
+G.STATES.BLIND_SELECT=4
+G.STATE=4
+G.GAME.hands.Pair.played=10
+G.GAME.round_resets.blind_choices={Boss="bl_head"}
+G.jokers.cards={}
+tick(12)
+assert(a.boss and a.boss.count==1 and a.boss.main=="Pair")
+assert(a.boss.result and a.boss.result<0,a.boss.err)
+G.GAME.round_resets.blind_choices.Boss="bl_needle"
+tick(1)
+assert(a.boss.id=="bl_needle" and not a.boss.count)
+G.jokers.cards={joker("j_chicot")}
+tick(1)
+assert(a.boss.disabled)
+G.STATE=2
+tick(1)
+assert(not a.boss)
+print("PASS: Boss refresh, exposure, paired simulation, Chicot, scene exit")
