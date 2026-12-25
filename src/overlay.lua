@@ -232,11 +232,11 @@ local function render(live)
         gfx.rectangle("fill",0,0,372,height,12,12)
         if r then
             line(8,tr("本关达标 ","Clear blind ")..r.hit.."/"..r.n.."  "..string.format("%.0f%%",100*r.hit/r.n),mint)
-            line(39,tr("建议首手牌位 ","First play # ")..table.concat(r.ids," "),gold)
+            line(39,(r.drop and tr("先弃牌位 ","Discard # ") or tr("建议首手牌位 ","First play # "))..table.concat(r.ids," "),gold)
             local values={}
             for i,v in ipairs(r.steps) do values[i]=num(v) end
             line(70,tr("逐手均分 ","Means ")..table.concat(values," / "),white)
-            line(101,tr("最多 ","Up to ")..r.limit..tr(" 手 · 不弃牌 · 估计"," plays · no discards · est."),gray)
+            line(101,tr("最多 ","Up to ")..r.limit..tr(" 手 · 含弃牌模拟"," plays · simulated discards"),gray)
         else
             line(9,A.route.co and tr("推演剩余出牌中","Forecasting") or tr("本关暂不估算","Forecast unavailable"),gray)
         end
@@ -290,6 +290,7 @@ love.update=function(dt)
         local okNote,note=pcall(function()return conversion(_G.G,A.tip.target,profile(_G.G))end)
         if okNote and note then table.insert(A.tip.lines,math.min(2,#A.tip.lines+1),{text=note,accent=true}) end
     end
+    if not pcall(market.watch,_G.G) then market.job=nil end
     local economyOk,econErr=pcall(economyTick,_G.G)
     if not economyOk then A.budget=nil;A.economyError=econErr end
     local pathOK,pathErr=pcall(routeTick,_G.G)

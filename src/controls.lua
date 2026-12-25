@@ -51,7 +51,7 @@ end
 local function notice(zh,en)
     UI.msg={zh,en,love.timer.getTime()+1.6}
 end
-local function selectCards(live,discard)
+local function selectCards(live,discard,route)
     if not A.visible or not A.active or A.pause or not live or live.STATE~=live.STATES.SELECTING_HAND
         or live.SETTINGS.paused or live.OVERLAY_MENU or live.STATE_COMPLETE==false or
         (live.CONTROLLER and (live.CONTROLLER.locked or live.CONTROLLER.dragging and live.CONTROLLER.dragging.target))
@@ -61,7 +61,7 @@ local function selectCards(live,discard)
     local candidate
     if discard then
         if (live.GAME.current_round.discards_left or 0)<1 or not A.discard or A.discard.key~=A.key then return false end
-        candidate=A.discard.result
+        candidate=route or A.discard.result
     else
         if (live.GAME.current_round.hands_left or 0)<1 then return false end
         candidate=A.picks[A.page>0 and A.page or 1]

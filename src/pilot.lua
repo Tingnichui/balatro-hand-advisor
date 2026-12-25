@@ -21,6 +21,7 @@ local function log(kind,detail,actual)
         for _,x in ipairs(A.picks) do
             opts[#opts+1]=x.name..":"..table.concat(x.ids,",").."="..x.lo.."~"..x.hi
         end
+        if A.route and A.route.result then opts[#opts+1]=A.route.result.trace end
         local d=A.discard and A.discard.result
         if d then opts[#opts+1]="drop:"..table.concat(d.ids,",").." avg="..d.mean.." rate="..d.rate end
     end
@@ -78,7 +79,7 @@ function P.toggle(v)
     P.stats,P.scored,P.misses={},0,0
     P.on,P.game,P.count,P.since,P.state=true,v.GAME,0,now,nil
     P.action,P.message,P.lo,P.hi=nil,nil,nil,nil
-    if not pcall(log,"start","v0.29.0") then stop(L("日志写入失败","Log unavailable")) end
+    if not pcall(log,"start","v0.37.0") then stop(L("日志写入失败","Log unavailable")) end
 end
 function P.settle(actual)
     if P.on and P.score then
@@ -147,6 +148,7 @@ local function shop(v)
     if not nextButton or not v.shop_jokers then return end
     local g=v.GAME
     local free=v.jokers.config.card_limit-#v.jokers.cards
+    if market.job and market.job.co then return end
     local plan=budget(v)
     P.plan=plan
     local c=plan.card
@@ -225,11 +227,18 @@ local function hand(v)
     local r=v.GAME.current_round
     local drop=d and best.lo<A.need and (d.rescue or
         (d.mean>best.lo*1.15 and (best.lo*r.hands_left<A.need or d.rate>=0.45)))
-    A.page=1
-    if not selectCards(v,drop) then return stop("selection changed") end
+    local path=A.route and A.route.key==A.key and A.route
+    if path and path.co then return end
+    local route=path and path.result
+    if route then
+        drop=route.drop or false
+        best=A.picks[route.index or 1]
+    end
+    A.page=route and route.index or 1
+    if not selectCards(v,drop,route) then return stop("selection changed") end
     local n=r.discards_left
     if drop then
-        return send(v,"discard_cards_from_highlighted",L("弃牌 ","Discard ")..table.concat(d.ids,","),
+        return send(v,"discard_cards_from_highlighted",L("弃牌 ","Discard ")..table.concat((route or d).ids,","),
             function() return r.discards_left<n end,nil,"can_discard")
     end
     A.selected,A.current=table.concat(best.ids,","),best
@@ -259,7 +268,7 @@ function P.tick(v)
     if v.GAME.won then return stop("won") end
     if v.SETTINGS.paused or v.OVERLAY_MENU then return stop("paused") end
     if P.state~=s then P.state,P.since=s,now;return end
-    if now-P.since>25 and not (P.sim and P.sim.co) and not (s==t.SELECTING_HAND and (A.next or S.job or (A.discard and A.discard.co))) then return stop("timeout: state "..s) end
+    if now-P.since>25 and not (market.job and market.job.co) and not (A.route and A.route.co) and not (P.sim and P.sim.co) and not (s==t.SELECTING_HAND and (A.next or S.job or (A.discard and A.discard.co))) then return stop("timeout: state "..s) end
     if now-P.since>90 then return stop("timeout: search") end
     local ctrl=v.CONTROLLER or {}
     if now-P.since<1.1 or v.STATE_COMPLETE==false or ctrl.locked or

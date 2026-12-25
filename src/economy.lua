@@ -16,7 +16,7 @@ function M.funds(g,urgency)
     return math.max(0,keep-(urgency==2 and keep or urgency==1 and 5 or 0)),cap
 end
 -- 0.22 Rank known goods and unopened packs separately.
-function M.product(v,c,area,free,cap,pressure)
+function M.product(v,c,area,free,cap,pressure,p)
     local g,k,set=v.GAME,keyOf(c),c.ability.set
     if c.facing=="back" or c.getting_sliced then return 0,"hidden" end
     if area=="shop_vouchers" then
@@ -32,17 +32,20 @@ function M.product(v,c,area,free,cap,pressure)
         local kind=c.config.center.kind
         if kind=="Buffoon" and free<=0 then return 0,"full" end
         local n=({Celestial=62,Arcana=52,Buffoon=80,Spectral=50,Standard=34})[kind] or 0
-        if kind=="Standard" and (g.dollars<45 or pressure==2) then return 0,"dilution" end
+        if kind=="Standard" and not (p and p.owned.j_hologram) and (g.dollars<45 or pressure==2) then return 0,"dilution" end
         return n,kind or "unknown"
     elseif set=="Joker" then
         if not M.allowed(c) then return 0,"risk" end
-        return M.value(v,c),"joker"
+        return M.value(v,c,p),"joker"
     elseif set=="Planet" or set=="Tarot" or set=="Spectral" then
         if #items(v.consumeables)>=((v.consumeables.config or {}).card_limit or 2)+slot(c) then return 0,"inventory" end
         local n,why=rankOffer(v,c,false)
         if set=="Planet" then
             local name=(c.config.center.config or {}).hand_type
-            if name==common(v) then return 106,"main hand" end
+            if p and not p.flexible and name==p.main then return 108,"main hand/build" end
+            if name==common(v) and (not p or not p.flexible or (g.hands[name].played or 0)>=2) then
+                return p and p.main~=name and 65 or 106,"main hand"
+            end
             local h=g.hands[name]
             if not h or (h.played or 0)<2 or (h.played or 0)*3<(g.hands[common(v)].played or 0) then
                 return 0,"off build"
@@ -72,20 +75,42 @@ function M.replaceable(v,c)
     return (c.ability.type~=nil and c.ability.type~="") or k=="j_joker" or k=="j_popcorn" or k=="j_credit_card"
 end
 -- 0.24 Prefer repeatable multipliers and growth over generic bonuses.
-function M.value(v,c)
+function M.value(v,c,p)
+    p=p or profile(v)
     local n=rankOffer(v,c,false)
     local k,a=keyOf(c),c.ability
     local rounds=math.max(0,((v.GAME.win_ante or 8)-(v.GAME.round_resets.ante or 1))*3)
+    if p then
+        local urgent=p.fragile or (p.early and p.boosts<2)
+        if k=="j_misprint" then return urgent and 112 or 62 end
+        if k=="j_faceless" or k=="j_reserved_parking" then return urgent and 22 or 45 end
+        if k=="j_vagabond" then return v.GAME.dollars<=4 and 72 or 37 end
+        if urgent and (k=="j_joker" or k=="j_half" or k=="j_popcorn" or k=="j_gros_michel"
+            or k=="j_ice_cream" or k=="j_blue_joker" or k=="j_banner" or (a.mult or 0)>0) then n=n+50 end
+        if k=="j_vampire" then
+            local available=p.enhanced+2*p.fuel
+            return available==0 and 18 or math.min(98,40+available*10)
+        elseif k=="j_constellation" and not (v.GAME.used_vouchers or {}).v_telescope then n=n-16
+        elseif k=="j_hologram" and not (p.owned.j_dna or p.owned.j_certificate) then n=n-18
+        elseif k=="j_runner" and p.main~="Straight" then n=n-15
+        elseif k=="j_trousers" and not p.flexible and p.main~="Two Pair" and p.main~="Full House" then n=n-16 end
+        if p.owned.j_vampire and (k=="j_midas_mask" or k=="j_marble") then n=n+40 end
+        if roles[k]=="money" and p.fragile then n=n-35 end
+    end
     if k=="j_campfire" or k=="j_obelisk" then return 26 end
     if k=="j_egg" and #v.jokers.cards>=2 then return 15 end
-    if roles[k]=="growth" then n=n+math.min(21,rounds*2) end
+    if roles[k]=="growth" then n=n+math.min(p and p.fragile and 4 or 21,rounds*2) end
     if roles[k]=="copy" and #v.jokers.cards>0 then n=n+28 end
     local x=tonumber(a.x_mult or a.Xmult) or 1
     if k=="j_ramen" then n=96
     elseif k=="j_card_sharp" and (v.GAME.round_resets.hands or 4)>1 then n=97
     elseif k=="j_blackboard" then n=76
     elseif x>1 then n=n+math.min(42,(x-1)*35) end
-    if a.type and a.type~="" and a.type~=common(v) then n=n-18 end
+    if a.type and a.type~="" then
+        if p and p.flexible then n=math.max(n,60)
+        elseif p and a.type==p.main then n=n+16
+        elseif a.type~=common(v) then n=n-18 end
+    end
     if slot(c)>0 then n=n+20 end
     return n
 end
@@ -111,7 +136,7 @@ function M.risk(v)
     end
     local capacity=M.game==g and M.round==g.round and M.total/M.n*(r.hands or 4) or 0
     local pressure=capacity>0 and (capacity<target and 2 or capacity<target*1.25 and 1 or 0) or 0
-    return pressure,target,math.floor(capacity)
+    return pressure,target,math.floor(capacity),r.blind_choices and r.blind_choices[name]
 end
 end
 
@@ -142,7 +167,14 @@ end
 local function budget(v)
     local g=v.GAME
     local free=v.jokers.config.card_limit-#v.jokers.cards
-    local danger,target,power=market.risk(v)
+    local danger,target,power,k=market.risk(v)
+    local p=profile(v)
+    local trial=market.job and market.job.result
+    if trial then
+        danger=trial.hit<trial.n*0.65 and 2 or trial.hit<trial.n*0.9 and 1 or 0
+    end
+    if p and p.fragile and target>0 then danger=math.max(danger,k=="bl_manacle" and 2 or 1) end
+    if p and p.owned.j_chicot then k="disabled" end
     local keep,cap=market.funds(g,danger)
     local plan={kind="save",cost=0,value=0,why=L("保留资金","Save"),trace={},target=target,power=power,keep=keep}
     market.rolls=market.rolls or 0
@@ -153,7 +185,22 @@ local function budget(v)
     end
     for _,area in ipairs({"shop_jokers","shop_vouchers","shop_booster"}) do
         for _,c in ipairs(items(v[area])) do
-            local n,why=market.product(v,c,area,free,cap,danger)
+            local n,why=market.product(v,c,area,free,cap,danger,p)
+            if n>0 and p then
+                local key=keyOf(c)
+                local cfg=c.config.center.config or {}
+                local kind=c.config.center.kind
+                if c.ability.set=="Planet" and cfg.hand_type==p.main and not p.flexible then n=108 end
+                if kind=="Celestial" and p.flexible then n=n-16 end
+                if kind=="Buffoon" and p.fragile then n=n+12 end
+                if p.owned.j_vampire and (kind=="Arcana" or cfg.mod_conv) then n=n+36;why="vampire fuel" end
+                if p.owned.j_constellation and (kind=="Celestial" or c.ability.set=="Planet") then n=n+24 end
+                if p.owned.j_hologram and kind=="Standard" then n=n+28 end
+                if k=="bl_manacle" and (key=="v_paint_brush" or key=="j_juggler") then n=n+35 end
+                if k=="bl_water" and (key=="v_wasteful" or key=="j_faceless") then n=0;why="no discards" end
+                if k=="bl_plant" and (key=="j_photograph" or key=="j_sock_and_buskin") then n=0;why="faces disabled" end
+                if suits[k] and (cfg.suit_conv==suits[k] or type(c.ability.extra)=="table" and c.ability.extra.suit==suits[k]) then n=0;why="suit disabled" end
+            end
             local cost=c.cost or 0
             local after=g.dollars-cost
             local lost=interest(g,g.dollars)-interest(g,after)
@@ -199,7 +246,15 @@ local function budget(v)
     plan.title=L("商店 · 下一步","Shop · next")
     plan.lines={{text=plan.why,accent=true},{text=L("预计余额 $","Balance $")..plan.left..L("  利息 $","  Interest $")..interest(g,plan.left)},
       {text=L("利息本金上限 $","Interest cap $")..cap..L("  预留 $","  Keep $")..keep}}
-    if target>0 then table.insert(plan.lines,{text=L("上轮推算 ","Prior pace ")..power..L("  目标 ","  Goal ")..target,accent=danger>0}) end
+    if p then
+        table.insert(plan.lines,{text=(p.flexible and L("观察期 · ","Flexible · ") or L("主攻 ","Focus "))..handWord(p.main)..(p.fragile and L(" · 缺直接得分"," · Need points") or "")})
+        table.insert(plan.trace,"focus="..p.main.."/flex="..tostring(p.flexible).."/boosts="..p.boosts.."/enhanced="..p.enhanced)
+    end
+    if trial then
+        local msg=L("下关保守达标 ","Next blind ")..trial.hit.."/"..trial.n..L(" · 手牌 "," · size ")..trial.size
+        table.insert(plan.lines,{text=msg,accent=danger>0})
+        table.insert(plan.trace,msg)
+    elseif target>0 then table.insert(plan.lines,{text=L("上轮推算 ","Prior pace ")..power..L("  目标 ","  Goal ")..target,accent=danger>0}) end
     return plan
 end
 local function economyTick(v)
@@ -214,7 +269,14 @@ packPolicy=function(v,c,n,why)
         return math.max(35,market.value(v,c)),why
     end
     if v.STATE==v.STATES.STANDARD_PACK then return n>=60 and n or 0,why end
-    if market.simple(v,c) then return c.ability.set=="Planet" and math.max(n,35) or n,why end
+    if market.simple(v,c) then
+        if c.ability.set=="Planet" then
+            local p=profile(v)
+            if p and not p.flexible and (c.config.center.config or {}).hand_type==p.main then return 108,why end
+            return math.max(n,35),why
+        end
+        return n,why
+    end
     if market.targets(v,c) then return n,why end
     return 0,why
 end

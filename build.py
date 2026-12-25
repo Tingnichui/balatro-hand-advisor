@@ -25,16 +25,16 @@ for file in ('Init','Engine','Utils','Jokers/_Vanilla'):
         # The upstream blind check reads env.poker_hands, but init only stores the name.
         source=source.replace('DV.SIM.env.scoring_name = hand_name','DV.SIM.env.scoring_name = hand_name; DV.SIM.env.poker_hands = poker_hands')
     parts.extend(['do',source,'end'])
-sources=['console.lua','adapter.lua','search.lua','sort.lua','records.lua','audit.lua','contribution.lua','forecast.lua','controls.lua','shop.lua','joint.lua','boss.lua','advice.lua','strategy.lua','menu.lua','economy.lua','route.lua','pilot.lua','overlay.lua']
+sources=['console.lua','adapter.lua','search.lua','sort.lua','records.lua','audit.lua','contribution.lua','forecast.lua','controls.lua','shop.lua','joint.lua','boss.lua','advice.lua','strategy.lua','menu.lua','economy.lua','trials.lua','route.lua','pilot.lua','overlay.lua']
 for name in sources:
     parts.append((root/'src'/name).read_text(encoding='utf8'))
 parts.extend(['end','installAdvisor()','end',''])
 files={'advisor.lua':'\n'.join(parts),'upstream-LICENCE':upstream('LICENCE')}
-for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PLAN.md','docs/RELEASE.md','docs/PLAYTEST.md','analysis/review.py']+['src/'+n for n in sources]:
+for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PLAN.md','docs/RELEASE.md','docs/PLAYTEST.md','analysis/review.py','analysis/seed_runs.py','analysis/seed_case.lua','analysis/seed_worker.py']+['src/'+n for n in sources]:
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):
     files['upstream/src/'+name+'.lua']=upstream('src/'+name+'.lua')
-with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.29.0-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.37.0-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name,data in files.items():
         path=dest/name
         path.parent.mkdir(parents=True,exist_ok=True)
