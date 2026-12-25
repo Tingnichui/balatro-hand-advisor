@@ -39,7 +39,7 @@ local function drawCenter(gfx,font,tr,num,names)
     end
     box(0,0,670,606,{0.036,0.075,0.11})
     text(26,20,tr("出牌助手","Hand Advisor"),green,1.22)
-    text(236,29,"v0.14.1",muted,0.75)
+    text(236,29,"v0.20.0",muted,0.75)
     button("exit",540,16,104,tr("关闭 ","Close ")..keyName("f3"))
     button("prefs",26,77,147,tr("助手设置","Preferences"),UI.tab=="prefs")
     button("history",183,77,147,tr("对局历史","Run history"),UI.tab=="history")
@@ -47,7 +47,7 @@ local function drawCenter(gfx,font,tr,num,names)
     button("keys",497,77,147,tr("按键 / EN","Keys / ZH"),UI.tab=="keys")
     if UI.tab=="keys" then
         local labels={tr("选推荐手牌","Select play"),tr("选推荐弃牌","Select discard"),tr("设置中心","Settings"),
-            tr("显隐助手","Visibility"),tr("标记推荐","Cycle picks"),tr("暗牌保护","Privacy"),tr("自动排序","Auto-sort")}
+            tr("显隐助手","Visibility"),tr("标记推荐","Cycle picks"),tr("暗牌保护","Privacy"),tr("自动排序","Auto-sort"),tr("自动打牌","Auto-play")}
         text(29,136,tr("点击按键后按 F1–F11，冲突时交换。Esc 取消。","Pick a key, then F1–F11. Conflicts swap. Esc cancels."),muted,0.82,610)
         for i,id in ipairs(actions) do
             local l=28+math.floor((i-1)/4)*315
@@ -55,7 +55,7 @@ local function drawCenter(gfx,font,tr,num,names)
             text(l+3,t+7,labels[i],light,0.93,172)
             button("bind:"..id,l+180,t,110,UI.capture==id and "..." or keyName(id),UI.capture==id)
         end
-        button("defaultKeys",524,370,116,tr("恢复按键","Reset"),false)
+        button("defaultKeys",524,415,116,tr("恢复按键","Reset"),false)
         box(26,441,618,2,{0.16,0.25,0.29})
         text(29,474,tr("界面语言","Language"),green)
         button("language",405,465,235,tr("切换为 English","Switch to Chinese"))

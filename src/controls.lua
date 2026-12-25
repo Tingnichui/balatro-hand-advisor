@@ -1,6 +1,6 @@
 local UI={scale=100,alpha=94,positions={},zones={},path="hand-advisor-ui.txt"}
 local function clamp(x,a,b) return math.max(a,math.min(b,x)) end
-local actions={"f1","f2","f3","f6","f7","f8","f9"}
+local actions={"f1","f2","f3","f6","f7","f8","f9","f10"}
 local function validKey(k)
     local n=tonumber(k:match("^f(%d+)$"))
     return n and n>=1 and n<=11
@@ -18,6 +18,9 @@ local function loadUI()
     for _,id in ipairs(actions) do
         local k=data:match("bind:"..id.."=(f%d+)") or id
         if validKey(k) and not used[k] then mapping[id]=k;used[k]=true end
+    end
+    if not mapping.f10 then
+        for i=1,11 do if not used["f"..i] then mapping.f10="f"..i;break end end
     end
     if mapping.f1 and mapping.f2 and mapping.f3 and mapping.f6 and mapping.f7 and mapping.f8 and mapping.f9 then UI.map=mapping end
     UI.scale=clamp(tonumber(data:match("size=(%d+)")) or 100,70,150)

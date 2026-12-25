@@ -1,3 +1,11 @@
+autoScore=function(actual)
+    if not pcall(pilot.settle,actual) then pilot.stop("score log failed") end
+end
+local mouseDown=love.mousepressed
+love.mousepressed=function(...)
+    if pilot.on then pilot.stop("manual") end
+    return mouseDown(...)
+end
 local gfx=love.graphics
 local origUpdate,origDraw,origKey=love.update,love.draw,love.keypressed
 local font,cn
@@ -43,6 +51,15 @@ local function render(live)
     gfx.setScissor()
     gfx.setFont(font)
     if UI.menu then drawCenter(gfx,font,tr,num,names);return end
+    if pilot.on or pilot.message then
+        local msg=keyName("f10")..(pilot.on and tr(" 自动中 "," Auto ") or tr(" 已停止 "," Off "))..
+            pilot.count.."  "..(pilot.message or tr("准备","Ready"))
+        gfx.setColor(0.03,0.06,0.09,0.94)
+        gfx.rectangle("fill",w*0.32,3,w*0.36,34,7,7)
+        gfx.setColor(unpack(pilot.on and mint or gold))
+        gfx.print(msg,w*0.32+8,5,0,math.min(1,(w*0.36-16)/font:getWidth(msg)),1)
+        if not (A.active or A.shop or A.boss or A.tip or A.budget) then return end
+    end
     s=math.min(s*UI.scale/100,w/372,h/403)
     local function panel(name,x,y,height)
         local l,t=place(gfx,name,x,y,s,height)
@@ -242,7 +259,10 @@ end
 love.update=function(dt)
     origUpdate(dt)
     pcall(historyTick,_G.G)
-    if UI.menu then return end
+    if UI.menu then
+        if pilot.on then pilot.stop("settings") end
+        return
+    end
     local ok,err=pcall(update,_G.G)
     if not dropSelection() then UI.drop=nil end
     if ok and A.active and not dropSelection() then
@@ -273,6 +293,13 @@ love.update=function(dt)
     if not economyOk then A.budget=nil;A.economyError=econErr end
     local pathOK,pathErr=pcall(routeTick,_G.G)
     if not pathOK then A.route=nil;A.pathError=pathErr end
+    if pilot.on then
+        if not ok then pilot.stop("forecast error")
+        else
+            local success,why=pcall(pilot.tick,_G.G)
+            if not success then pilot.stop("error "..tostring(why):sub(-85)) end
+        end
+    end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
@@ -281,7 +308,7 @@ end
 love.draw=function()
     origDraw()
     UI.zones={}
-    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss or A.tip or A.budget)) then return end
+    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss or A.tip or A.budget or pilot.on or pilot.message)) then return end
     gfx.push("all")
     local ok,err=pcall(render,_G.G)
     if ok and love.mouse and not love.mouse.isVisible() then
@@ -307,6 +334,11 @@ love.keypressed=function(key,scan,repeatKey)
         return
     end
     if UI.menu then return end
+    if key=="f10" then
+        if not repeatKey then pilot.toggle(_G.G) end
+        return
+    end
+    if pilot.on and not repeatKey and key~="" then pilot.stop("manual") end
     if key=="f1" or key=="f2" then
         if not repeatKey then quickPick(_G.G,key=="f2") end
         return

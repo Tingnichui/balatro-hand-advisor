@@ -1,7 +1,7 @@
 """Optional local integration check. No game files are copied to the project."""
 from pathlib import Path
 import sys, zipfile, tomllib
-from lupa.luajit21 import LuaRuntime
+from lupa.luajit21 import LuaRuntime, LuaSyntaxError
 root=Path(__file__).resolve().parents[1]
 z=zipfile.ZipFile(sys.argv[1])
 def read(name):
@@ -39,7 +39,7 @@ for rule in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
     events=events.replace(key,'\n'.join(pair))
     targets[path]=events
 for code in targets.values(): lua.compile(code)
-lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,slot=slot,profile=profile,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
+lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,pilot=pilot,slot=slot,profile=profile,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
 lua.execute("CardArea={}")
 for fn in ['align_cards','unhighlight_all','add_to_highlighted']:
     lua.execute(function('cardarea','function CardArea:'+fn+'('))
@@ -50,3 +50,16 @@ lua.execute((root/'tests/controls.lua').read_text(encoding='utf8'))
 lua.execute((root/'tests/versions.lua').read_text(encoding='utf8'))
 
 lua.execute((root/'tests/negative.lua').read_text(encoding='utf8'))
+
+buttons=read('functions/button_callbacks')
+for name in ['can_sell_card','can_skip_booster','can_buy','can_discard','can_play','can_select_card','can_open','can_reroll','can_use_consumeable']:
+    i=buttons.index('G.FUNCS.'+name+' = function')
+    for end in re.finditer(r'(?m)^ *end *$',buttons[i:]):
+        try:
+            callback=lua.compile(buttons[i:i+end.end()])
+        except LuaSyntaxError:
+            continue
+        callback()
+        break
+    assert lua.globals().G.FUNCS[name],name
+lua.execute((root/'tests/pilot.lua').read_text(encoding='utf8'))
