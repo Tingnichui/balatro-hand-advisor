@@ -43,6 +43,25 @@ local function render(live)
         gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
     end
     gfx.setColor(0.035,0.075,0.11,0.94)
+    if A.shop then
+        gfx.rectangle("fill",0,0,372,248,14,14)
+        line(12,tr("购买试算  $","Shop estimate  $")..num(A.shop.cost),mint)
+        local r=A.shop.result
+        if not r or r.unsupported or r.blocked then
+            line(60,A.shop.co and tr("相同起手牌对比中","Sampling hands") or
+              r and r.blocked and tr("资金或可替换槽位不足","No affordable eligible slot") or
+              tr("无法可靠估计","Unsupported"),gold)
+            return
+        end
+        line(51,tr("8 手抽样 · 首选 ","8 samples · ")..(cn and names[r.name] or r.name),gray)
+        line(86,tr("均分下限 ","Mean low ")..num(r.before)..tr(" → "," > ")..num(r.after),white)
+        line(121,(r.sold and (tr("替换第 ","Replace #")..r.sold) or tr("新增","Add"))..
+            tr("  余额 $","  Cash $")..r.cash..tr("  利息变动 ","  Interest ")..(-r.lost),white)
+        line(164,r.after>r.before and tr("预计提分，值得考虑","Score improves") or
+            tr("未见提分，留意经济与成长","Check economy and growth"),gold)
+        line(203,tr("不含 Boss 与未来成长","Excludes Boss and growth"),gray)
+        return
+    end
     gfx.rectangle("fill",0,0,372,403,14,14)
     line(12,tr("出牌助手","HAND ADVISOR").."    "..tr("还差 ","Need ")..num(A.need),mint)
     if A.pause then
@@ -162,7 +181,10 @@ love.update=function(dt)
         local success,err=pcall(contributions,_G.G)
         if not success then A.impacts=nil;A.impactError=err end
     else A.impacts=nil end
-    if ok then discardTick(_G.G) else A.discard=nil end
+    if ok then
+        local worked,reason=pcall(function() discardTick(_G.G);shopTick(_G.G) end)
+        if not worked then A.shop,A.discard=nil,nil;A.forecastError=reason end
+    else A.shop,A.discard=nil,nil end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
@@ -170,7 +192,7 @@ love.update=function(dt)
 end
 love.draw=function()
     origDraw()
-    if not A.active or not A.visible then return end
+    if not A.visible or not (A.active or A.shop) then return end
     gfx.push("all")
     local ok,err=pcall(render,_G.G)
     gfx.pop()

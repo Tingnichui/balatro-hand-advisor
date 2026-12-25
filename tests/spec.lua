@@ -236,3 +236,30 @@ G.GAME.current_round.discards_left=0
 tick(1)
 assert(not a.discard)
 print("PASS: exact discard 1/2, deck and discard count unchanged")
+
+G.STATES.SHOP=3
+G.STATE=3
+G.GAME.dollars=26
+G.GAME.round_resets={hands=4,discards=3}
+G.hand.config={card_limit=2}
+G.playing_cards={cards[1],cards[2]}
+plus.ability.set="Joker"
+plus.states.hover={is=true}
+plus.cost=6
+G.shop_jokers={cards={plus}}
+tick(10)
+assert(a.shop and a.shop.result,a.shop and a.shop.err)
+local buy=a.shop.result
+assert(buy.before==52 and buy.after==156 and buy.cash==20 and buy.lost==1)
+G.jokers.config.card_limit=1
+G.jokers.cards={income}
+income.sell_cost=2
+tick(10)
+assert(a.shop.result.sold==1 and a.shop.result.cash==22)
+income.ability.eternal=true
+tick(10)
+assert(a.shop.result.blocked and G.GAME.dollars==26 and G.jokers.cards[1]==income)
+plus.states.hover.is=false
+tick(1)
+assert(not a.shop)
+print("PASS: matched shop samples, purchase, interest, replacement, eternal lock")

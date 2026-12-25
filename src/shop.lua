@@ -1,0 +1,86 @@
+local function interest(game,cash)
+    if game.modifiers.no_interest then return 0 end
+    return (game.interest_amount or 1)*math.min(math.floor(math.max(0,cash)/5),(game.interest_cap or 25)/5)
+end
+local function shopEstimate(live,offer)
+    local game=live.GAME
+    local cost=offer.cost or 0
+    local choices={{row=live.jokers.cards,cash=game.dollars,sum=0}}
+    local unsupported=handRules[keyOf(offer)]
+    local function add(i)
+        local row={unpack(live.jokers.cards)}
+        local old=i and row[i]
+        if old and (old.ability.eternal or handRules[keyOf(old)]) then return end
+        local cap=(live.jokers.config.card_limit or 5)+slot(offer)
+        local cash=game.dollars-cost
+        if old then
+            cap=cap-slot(old)
+            cash=cash+(old.sell_cost or 0)
+            table.remove(row,i)
+        end
+        if #row>=cap then return end
+        if cash<0 then return end
+        row[#row+1]=offer
+        choices[#choices+1]={row=row,cash=cash,sold=i,sum=0,
+            lost=interest(game,game.dollars)-interest(game,cash)}
+    end
+    add()
+    if #choices==1 then for i=1,#live.jokers.cards do add(i) end end
+    if #choices==1 then return {blocked=true} end
+    if unsupported then return {unsupported=true} end
+    local cards=pool(live.playing_cards)
+    local size=math.min(#cards,live.hand.config.card_limit or 8)
+    if size==0 or size>12 then return {unsupported=true} end
+    local rand=rng(314159)
+    local most={}
+    for i=1,8 do
+        local hand,deck=draw(cards,size,rand)
+        local v=scenario(live,hand,deck)
+        v.GAME.blind={disabled=true,name=""}
+        local cr=v.GAME.current_round
+        cr.hands_left=game.round_resets.hands
+        cr.discards_left=game.round_resets.discards
+        cr.discards_used,cr.hands_played=0,0
+        v.GAME.hands=DV.SIM.deep_copy(game.hands)
+        for _,info in pairs(v.GAME.hands) do info.played_this_round=0 end
+        for _,c in ipairs(v.hand.cards) do
+            c.debuff=false
+            c.ability=clone(c.ability)
+            c.ability.forced_selection=nil
+        end
+        local ids=options(v,size<=5)
+        for j,choice in ipairs(choices) do
+            v.GAME.dollars=choice.cash
+            local best=bestPlay(v,choice.row,ids)
+            choice.sum=choice.sum+best.lo
+            if j==1 then most[best.name]=(most[best.name] or 0)+1 end
+        end
+    end
+    local result=choices[2]
+    for i=3,#choices do
+        local c=choices[i]
+        if c.sum>result.sum or (c.sum==result.sum and c.cash>result.cash) then result=c end
+    end
+    local n=0
+    for name,freq in pairs(most) do if freq>n then result.name=name;n=freq end end
+    result.before=math.floor(choices[1].sum/8)
+    result.after=math.floor(result.sum/8)
+    return result
+end
+local function shopTick(live)
+    if not A.visible or not live or not live.STATES or not live.STATES.SHOP or live.STATE~=live.STATES.SHOP
+        or live.SETTINGS.paused or not live.shop_jokers then A.shop=nil;return end
+    local offer
+    for _,c in ipairs(live.shop_jokers.cards) do
+        if c.ability.set=="Joker" and ((c.states and c.states.hover and c.states.hover.is) or
+            (live.CONTROLLER and live.CONTROLLER.hovering and live.CONTROLLER.hovering.target==c)) then
+            offer=c;break
+        end
+    end
+    if not offer then A.shop=nil;return end
+    local key=signature(live)..tostring(offer)..":"..tostring(offer.cost)
+    if not A.shop or A.shop.key~=key then
+        A.shop={key=key,cost=offer.cost or 0,co=coroutine.create(function()return shopEstimate(live,offer)end)}
+    end
+    if A.shop.co then slice(A.shop) end
+end
