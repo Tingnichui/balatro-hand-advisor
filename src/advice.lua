@@ -46,7 +46,7 @@ local rules={
 local function rankOffer(live,c,pack)
     local g=live.GAME
     local k=keyOf(c):gsub("^c_","")
-    local cfg=c.config.center.config or c.ability.consumeable or {}
+    local cfg=c.config.center.config or (type(c.ability.consumeable)=="table" and c.ability.consumeable) or {}
     local set=c.ability.set
     local row=items(live.jokers)
     local free=(live.jokers.config.card_limit or 5)-#row

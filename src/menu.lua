@@ -39,12 +39,57 @@ local function drawCenter(gfx,font,tr,num,names)
     end
     box(0,0,670,606,{0.036,0.075,0.11})
     text(26,20,tr("出牌助手","Hand Advisor"),green,1.22)
-    text(185,29,"v0.13",muted,0.75)
-    button("exit",540,16,104,tr("关闭  F3","Close F3"))
-    button("prefs",26,77,196,tr("助手设置","Preferences"),UI.tab=="prefs")
-    button("history",235,77,196,tr("对局历史","Run history"),UI.tab=="history")
-    button("strategy",444,77,200,tr("流派建议","Strategy"),UI.tab=="strategy")
-    if UI.tab=="strategy" then
+    text(236,29,"v0.14",muted,0.75)
+    button("exit",540,16,104,tr("关闭 ","Close ")..keyName("f3"))
+    button("prefs",26,77,147,tr("助手设置","Preferences"),UI.tab=="prefs")
+    button("history",183,77,147,tr("对局历史","Run history"),UI.tab=="history")
+    button("strategy",340,77,147,tr("流派建议","Strategy"),UI.tab=="strategy")
+    button("keys",497,77,147,tr("按键 / EN","Keys / ZH"),UI.tab=="keys")
+    if UI.tab=="keys" then
+        local labels={tr("选推荐手牌","Select play"),tr("选推荐弃牌","Select discard"),tr("设置中心","Settings"),
+            tr("显隐助手","Visibility"),tr("标记推荐","Cycle picks"),tr("暗牌保护","Privacy"),tr("自动排序","Auto-sort")}
+        text(29,136,tr("点击按键后按 F1–F11，冲突时交换。Esc 取消。","Pick a key, then F1–F11. Conflicts swap. Esc cancels."),muted,0.82,610)
+        for i,id in ipairs(actions) do
+            local l=28+math.floor((i-1)/4)*315
+            local t=181+((i-1)%4)*63
+            text(l+3,t+7,labels[i],light,0.93,172)
+            button("bind:"..id,l+180,t,110,UI.capture==id and "..." or keyName(id),UI.capture==id)
+        end
+        button("defaultKeys",524,370,116,tr("恢复按键","Reset"),false)
+        box(26,441,618,2,{0.16,0.25,0.29})
+        text(29,474,tr("界面语言","Language"),green)
+        button("language",405,465,235,tr("切换为 English","Switch to Chinese"))
+        text(29,533,tr("立即保存，下一次启动继续使用。","Saved locally for the next launch."),muted,0.85)
+    elseif UI.tab=="review" and UI.review then
+        local r=UI.review
+        local list=r.detail or {}
+        text(29,137,tr("单手走势  ·  ","Play trend  ·  ")..tr(deckNames[r.deck] or r.deck,r.deck).."    "..#list..tr(" 手"," plays"),green,0.95,590)
+        box(26,175,618,96,{0.06,0.14,0.17})
+        local peak=1
+        for _,e in ipairs(list) do peak=math.max(peak,e.score) end
+        local step=602/math.max(1,#list)
+        for i,e in ipairs(list) do
+            local height=math.max(2,78*e.score/peak)
+            local miss=e.lo and e.hi and (e.score<e.lo or e.score>e.hi)
+            gfx.setColor(unpack(miss and yellow or green))
+            gfx.rectangle("fill",34+(i-1)*step,263-height,math.min(32,step-1),height)
+        end
+        if #list==0 then text(43,203,tr("旧版只有汇总数据","No detailed records before v0.14"),muted) end
+        text(30,280,tr("最近在前       牌型                   实得分            当时估分","Newest first     Hand                      Actual                Preview"),muted,0.83,610)
+        for i=1,5 do
+            local idx=#list-(UI.reviewPage-1)*5-i+1
+            local e=list[idx]
+            if not e then break end
+            local t=277+38*i
+            text(30,t,"#"..(r.hands-#list+idx).."   R"..e.round,muted,0.85,126)
+            text(164,t,tr(names[e.name] or e.name,e.name),light,0.88,151)
+            text(324,t,num(e.score),green,0.9,123)
+            text(461,t,e.lo and e.hi and (num(e.lo)..(e.lo==e.hi and "" or "~"..num(e.hi))) or "—",light,0.82,179)
+        end
+        button("history",27,531,162,tr("返回历史","History"))
+        if UI.reviewPage>1 then button("newer",368,531,120,tr("较新","Newer")) end
+        if UI.reviewPage*5<#list then button("older",512,531,126,tr("较早","Older")) end
+    elseif UI.tab=="strategy" then
         local ok,lines=pcall(strategyText,_G.G)
         if not ok then lines={tr("暂无可用数据","No data")} end
         for i,v in ipairs(lines) do
@@ -65,11 +110,11 @@ local function drawCenter(gfx,font,tr,num,names)
             text(31,top+6,label)
             button(id,487,top,154,enabled and tr("已开启","ON") or tr("已关闭","OFF"),enabled)
         end
-        toggle(260,tr("暗牌保护   F8","Hidden cards   F8"),"privacy",A.protect)
-        toggle(318,tr("小丑牌自动排序   F9","Joker sort   F9"),"sort",S.on)
+        toggle(260,tr("暗牌保护   ","Hidden cards   ")..keyName("f8"),"privacy",A.protect)
+        toggle(318,tr("小丑牌自动排序   ","Joker sort   ")..keyName("f9"),"sort",S.on)
         box(26,385,618,118,{0.063,0.125,0.166})
-        text(42,397,tr("F1  选推荐手牌     F2  选推荐弃牌","F1  Select play     F2  Select discard"),green,0.92)
-        text(42,433,tr("F6  隐藏助手          F7  切换推荐组合","F6  Hide     F7  Cycle recommendations"),light,0.87)
+        text(42,397,keyName("f1")..tr("  选推荐手牌     ","  Select play     ")..keyName("f2")..tr("  选推荐弃牌","  Select discard"),green,0.92)
+        text(42,433,keyName("f6")..tr("  隐藏助手          ","  Hide     ")..keyName("f7")..tr("  切换推荐组合","  Cycle recommendations"),light,0.87)
         text(42,469,tr("选牌后由你确认出牌或弃牌。拖动面板标题可移动。","Drag headers to move. Confirm play or discard yourself."),muted,0.8,575)
         button("reset",26,532,183,tr("恢复默认布局","Reset layout"))
         text(235,541,(UI.error or S.unsaved) and tr("保存失败","Save failed") or tr("更改自动保存在本机","Saved locally"),muted,0.85)
@@ -87,6 +132,7 @@ local function drawCenter(gfx,font,tr,num,names)
             local r=H.rows[(H.page-1)*5+i]
             if not r then break end
             local top=177+(i-1)*65
+            zone(x+26*s,y+top*s,618*s,60*s,"review:"..((H.page-1)*5+i))
             box(26,top,618,60,{0.065,0.128,0.169})
             text(38,top+4,os.date("%m-%d %H:%M",r.time).."    "..tr(deckNames[r.deck] or r.deck,r.deck),light,0.81,267)
             text(324,top+4,tr("底注 ","Ante ")..r.ante..tr("  回合 ","  Round ")..r.round,muted,0.81,186)
@@ -96,7 +142,7 @@ local function drawCenter(gfx,font,tr,num,names)
         end
         if #H.rows==0 then text(47,267,tr("新版首次结算手牌后，这里会显示记录。","Your first scored hand starts the history."),muted,0.96) end
         text(28,511,tr("已核对 ","Verified ")..verified..tr(" 手   超出预计范围 ","   Outside range ")..miss,muted,0.76)
-        text(28,548,H.error and tr("本机写入失败","Write failed") or tr("仅保留最近 50 局","Last 50 runs"),muted,0.76)
+        text(28,548,H.error and tr("本机写入失败","Write failed") or tr("最近 50 局 · 点击查看复盘","Last 50 · click a run"),muted,0.76)
         button("back",373,533,88,tr("上页","Prev"))
         text(475,542,H.page.."/"..math.max(1,math.ceil(#H.rows/5)),light,0.8,72)
         button("more",553,533,88,tr("下页","Next"))

@@ -82,7 +82,7 @@ local function conversion(live,c,p)
         label=L("升点补同点牌","Rank up for matches")
         collect(weak,function(x)
             local id=x.base.id
-            return id and (p.ranks[id%14+1+(id==14 and 1 or 0)] or 0)>(p.ranks[id] or 0)
+            return id and (p.ranks[id==14 and 2 or id+1] or 0)>(p.ranks[id] or 0)
         end)
     elseif cfg.suit_conv then
         label=L("改花色","Change suit")

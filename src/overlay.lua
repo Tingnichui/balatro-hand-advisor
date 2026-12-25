@@ -14,7 +14,7 @@ local function makeFont()
     end
     font=gfx.newFont(22)
 end
-local function tr(zh,en) return cn and zh or en end
+local function tr(zh,en) return cn and UI.lang~="en" and zh or en end
 local function num(n)
     if math.abs(n)>=1e7 then return string.format("%.3g",n) end
     return tostring(n)
@@ -31,6 +31,7 @@ local white={0.92,0.96,1}
 local gray={0.70,0.78,0.86}
 local function render(live)
     if not font then makeFont() end
+    UI.noChinese=not cn
     local w,h=gfx.getDimensions()
     local s=math.min(w/1500,h/900)
     -- Keep the score panel above the active hand, including raised cards.
@@ -67,10 +68,10 @@ local function render(live)
         gfx.origin()
         panel("boss",w-386*s,12*s,b.disabled and 85 or 165)
         gfx.rectangle("fill",0,0,372,b.disabled and 85 or 165,14,14)
-        line(8,tr("Boss 预警 · "..b.rule[1],b.id),gold)
+        line(8,tr("Boss 预警 · "..b.rule[1],"Boss · "..tostring((live.P_BLINDS and live.P_BLINDS[b.id] and live.P_BLINDS[b.id].name) or b.id)),gold)
         if b.disabled then line(42,tr("有奇科特，预计禁用 Boss","Chicot active"),mint);return end
-        line(40,tr(b.rule[2],"Plan for this Boss"),white)
-        line(72,(b.main and (tr("常用 ","Main ")..(cn and names[b.main] or b.main)) or "")..
+        line(40,tr(b.rule[2],bossEnglish[b.id] or "Plan for this Boss"),white)
+        line(72,(b.main and (tr("常用 ","Main ")..(cn and UI.lang~="en" and names[b.main] or b.main)) or "")..
             (b.count and tr("  受影响 ","  Affected ")..b.count.."/"..b.total or ""),mint)
         if b.result then
             line(106,tr("8 手抽样 · 下限均值 ","8 samples · mean low ")..string.format("%+.1f%%",b.result),gold)
@@ -89,7 +90,7 @@ local function render(live)
               tr("无法可靠估计","Unsupported"),gold)
             return
         end
-        line(51,tr("8 手抽样 · 首选 ","8 samples · ")..(cn and names[r.name] or r.name),gray)
+        line(51,tr("8 手抽样 · 首选 ","8 samples · ")..(cn and UI.lang~="en" and names[r.name] or r.name),gray)
         line(86,tr("均分下限 ","Mean low ")..num(r.before)..tr(" → "," > ")..num(r.after),white)
         line(121,(r.sold and (tr("替换第 ","Replace #")..r.sold) or tr("新增","Add"))..
             tr("  余额 $","  Cash $")..r.cash..tr("  利息变动 ","  Interest ")..(-r.lost),white)
@@ -106,7 +107,7 @@ local function render(live)
              or tr("钩子随机弃牌，暂停预览","Hook: preview unavailable"),gold)
     else
         local r=A.current
-        local function name(v) return cn and names[v.name] or v.name end
+        local function name(v) return cn and UI.lang~="en" and names[v.name] or v.name end
         if r then
             line(53,name(r).."    "..range(r.lo,r.hi),r.lo>=A.need and mint or white)
             local status=r.lo>=A.need and tr("预计达标","Likely clear") or
@@ -135,12 +136,12 @@ local function render(live)
         state=range(v[1],v[3])..tr(" → "," > ")..range(v[2],v[4])
         if v[1]>0 and v[1]~=v[2] then state=state..string.format("  +%.1f%%",100*(v[2]/v[1]-1)) end
     end
-    line(275,tr("F9 小丑牌自动排序  ","F9 Auto-sort  ")..(S.on and tr("开","ON") or tr("关","OFF"))..
+    line(275,keyName("f9")..tr(" 小丑牌自动排序  "," Auto-sort  ")..(S.on and tr("开","ON") or tr("关","OFF"))..
          (S.unsaved and tr(" · 未保存"," · unsaved") or ""),S.on and mint or gray)
     if S.on then line(304,state,gold) end
-    line(341,tr("F1 选手牌","F1 play"),mint,16,100)
-    line(341,tr("F2 选弃牌","F2 drop"),gold,135,100)
-    line(341,tr("F3 设置","F3 menu"),white,266,90)
+    line(341,keyName("f1")..tr(" 选手牌"," play"),mint,16,100)
+    line(341,keyName("f2")..tr(" 选弃牌"," drop"),gold,135,100)
+    line(341,keyName("f3")..tr(" 设置"," menu"),white,266,90)
     zone(left+10*s,top+337*s,108*s,31*s,"play")
     zone(left+129*s,top+337*s,109*s,31*s,"discard")
     zone(left+251*s,top+337*s,118*s,31*s,"exit")
@@ -185,7 +186,7 @@ local function render(live)
             line(8,tr("弃 ","Drop ")..table.concat(r.ids," ")..tr("   留 ","   Keep ")..table.concat(r.keep or {}," "),mint)
             line(39,(r.exact and tr("枚举 ","Exact ") or tr("抽样 ","Sample "))..r.n..
                 tr(" 次 · 下手达标 "," · clear ")..string.format("%.0f%%",r.rate*100),white)
-            line(70,tr("常见首选 ","Top play ")..(cn and names[r.name] or r.name)..string.format(" %.0f%%",r.freq*100),white)
+            line(70,tr("常见首选 ","Top play ")..(cn and UI.lang~="en" and names[r.name] or r.name)..string.format(" %.0f%%",r.freq*100),white)
             line(99,tr("下限均值 ","Mean low ")..num(math.floor(r.mean)),gold)
         else line(8,forecast.co and tr("分析弃牌中","Analyzing discards") or
             forecast.err and tr("弃牌估算不可用","Unavailable") or tr("暂无更优弃法","No better discard found"),gray) end
@@ -292,6 +293,12 @@ love.draw=function()
     if not ok and err~=A.drawError then print("[Hand Advisor]",err);A.drawError=err end
 end
 love.keypressed=function(key,scan,repeatKey)
+    if UI.menu and UI.capture then
+        if not repeatKey then bindKey(key) end
+        return
+    end
+    local raw=key
+    key=binding(raw) or (raw=="escape" and raw or "")
     if key=="f3" or (UI.menu and key=="escape") then
         if not repeatKey then openMenu() end
         return
@@ -309,5 +316,5 @@ love.keypressed=function(key,scan,repeatKey)
         else A.page=(A.page+1)%(#A.picks+1) end
         return
     end
-    return origKey(key,scan,repeatKey)
+    return origKey(raw,scan,repeatKey)
 end

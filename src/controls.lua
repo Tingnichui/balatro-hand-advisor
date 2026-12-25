@@ -1,7 +1,25 @@
 local UI={scale=100,alpha=94,positions={},zones={},path="hand-advisor-ui.txt"}
 local function clamp(x,a,b) return math.max(a,math.min(b,x)) end
+local actions={"f1","f2","f3","f6","f7","f8","f9"}
+local function validKey(k)
+    local n=tonumber(k:match("^f(%d+)$"))
+    return n and n>=1 and n<=11
+end
+local function keyName(id) return UI.map[id]:upper() end
+local function binding(key)
+    for _,id in ipairs(actions) do if UI.map[id]==key then return id end end
+end
 local function loadUI()
     local data=readFile(UI.path)
+    UI.lang=data:find("lang=en",1,true) and "en" or "zh"
+    UI.map={}
+    for _,id in ipairs(actions) do UI.map[id]=id end
+    local mapping,used={},{}
+    for _,id in ipairs(actions) do
+        local k=data:match("bind:"..id.."=(f%d+)") or id
+        if validKey(k) and not used[k] then mapping[id]=k;used[k]=true end
+    end
+    if mapping.f1 and mapping.f2 and mapping.f3 and mapping.f6 and mapping.f7 and mapping.f8 and mapping.f9 then UI.map=mapping end
     UI.scale=clamp(tonumber(data:match("size=(%d+)")) or 100,70,150)
     UI.alpha=clamp(tonumber(data:match("alpha=(%d+)")) or 94,30,100)
     A.protect=not data:find("privacy=0",1,true)
@@ -12,10 +30,20 @@ end
 loadUI()
 local function saveUI()
     local parts={"size="..UI.scale,"alpha="..UI.alpha,"privacy="..(A.protect and 1 or 0)}
+    parts[#parts+1]="lang="..UI.lang
+    for _,id in ipairs(actions) do parts[#parts+1]="bind:"..id.."="..UI.map[id] end
     for name,p in pairs(UI.positions) do
         parts[#parts+1]=string.format("pos:%s=%.0f,%.0f",name,p[1]*10000,p[2]*10000)
     end
     UI.error=not writeFile(UI.path,table.concat(parts,"\n"))
+end
+local function bindKey(key)
+    if key=="escape" then UI.capture=nil;return end
+    if not validKey(key) then return end
+    local other=binding(key)
+    if other and other~=UI.capture then UI.map[other]=UI.map[UI.capture] end
+    UI.map[UI.capture]=key
+    UI.capture=nil;saveUI()
 end
 local function notice(zh,en)
     UI.msg={zh,en,love.timer.getTime()+1.6}
@@ -104,11 +132,21 @@ local function privacy()
 end
 local function openMenu()
     UI.menu=not UI.menu
-    UI.tab="prefs";UI.zones={};UI.drag=nil;UI.msg=nil
+    UI.capture=nil;UI.tab="prefs";UI.zones={};UI.drag=nil;UI.msg=nil
     H.page=1
 end
 local function action(id)
+    UI.capture=nil
     if id=="exit" then openMenu()
+    elseif id=="keys" then UI.tab="keys"
+    elseif id=="language" then UI.lang=UI.lang=="zh" and "en" or "zh";saveUI()
+    elseif id=="defaultKeys" then for _,k in ipairs(actions) do UI.map[k]=k end;saveUI()
+    elseif id:sub(1,5)=="bind:" then UI.capture=id:sub(6)
+    elseif id:sub(1,7)=="review:" then
+        UI.review=H.rows[tonumber(id:sub(8))]
+        if UI.review then UI.tab="review";UI.reviewPage=1 end
+    elseif id=="older" then UI.reviewPage=UI.reviewPage+1
+    elseif id=="newer" then UI.reviewPage=math.max(1,UI.reviewPage-1)
     elseif id=="prefs" or id=="history" or id=="strategy" then UI.tab=id
     elseif id=="privacy" then privacy()
     elseif id=="sort" then toggleSort()

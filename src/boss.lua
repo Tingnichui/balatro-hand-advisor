@@ -84,3 +84,20 @@ local function bossTick(live)
     end
     if A.boss.co then slice(A.boss) end
 end
+
+local bossEnglish={
+ bl_club="Clubs debuffed · save other suits",bl_goad="Spades debuffed · check suit Jokers",
+ bl_window="Diamonds debuffed · check wild cards",bl_head="Hearts debuffed · check Bloodstone",
+ bl_plant="Face cards debuffed · keep number cards",bl_mark="Faces drawn down · keep visible ranks",
+ bl_pillar="Avoid cards already played this Ante",bl_manacle="Smaller hand · try pairs",
+ bl_eye="No repeat hands · plan a second type",bl_mouth="Repeat one hand type · choose carefully",
+ bl_needle="One play only · use discards first",bl_water="No discards · cycle through plays",
+ bl_psychic="Play five cards · check the hand type",bl_wheel="Some cards face down · save discards",
+ bl_house="Opening hand face down · discard first",bl_fish="New cards hidden after each play",
+ bl_hook="Two random discards · held effects at risk",bl_flint="Base chips and mult halved · add Jokers",
+ bl_wall="Target x4 · boost score",bl_ox="Most-played hand wipes money",
+ bl_arm="Hands lose a level · minimize plays",bl_tooth="Lose $1 per played card",
+ bl_serpent="Only three drawn after play or discard",bl_final_bell="One forced card · build around it",
+ bl_final_leaf="Sell a Joker to remove debuffs",bl_final_vessel="Target x6 · prioritize multipliers",
+ bl_final_acorn="Jokers flipped and shuffled · check copies",bl_final_heart="One random Joker disabled per play"
+}

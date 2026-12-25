@@ -80,3 +80,50 @@ G.GAME.blind.name="The Mouth";G.GAME.blind.chips=999
 frame(20)
 assert(a.route.unsupported and not a.route.result)
 print("PASS 0.13: winning two plays, impossible target, dynamic Boss guard")
+
+local u,h=TEST.UI,TEST.H
+local function press(id)
+    for _,v in ipairs(u.zones) do
+        if v.action==id then
+            love.mousepressed(v.x+4,v.y+4,1)
+            love.mousereleased(v.x+4,v.y+4,1)
+            frame()
+            return
+        end
+    end
+    error("missing "..id)
+end
+G.GAME.won=false
+G.GAME.last_hand_played="Pair"
+BHA_startRun(false)
+for i=1,8 do BHA_audit("end",100*i) end
+TEST.loadHistory()
+assert(#h.rows[1].detail==8 and h.rows[1].detail[8].score==800)
+love.keypressed("f3")
+frame()
+press("history");press("review:1");press("older")
+assert(u.tab=="review" and u.reviewPage==2)
+press("newer")
+press("keys");press("language")
+assert(u.lang=="en")
+press("bind:f1")
+love.keypressed("f2")
+assert(u.map.f1=="f2" and u.map.f2=="f1")
+press("bind:f3")
+love.keypressed("f10")
+TEST.loadUI()
+assert(u.lang=="en" and u.map.f3=="f10")
+love.keypressed("f10")
+assert(not u.menu)
+love.keypressed("f10");frame()
+press("keys");press("defaultKeys")
+assert(u.map.f1=="f1" and u.map.f3=="f3")
+print("PASS 0.14: per-play persistence, review paging, language, binding swap/reset")
+
+local path=h.path
+love.filesystem.write(path,table.concat({"10000","old","Red Deck","lost",3,8,20,30000,3500,"Pair",12,1},"\t"))
+TEST.loadHistory()
+assert(#h.rows==1 and h.rows[1].high==3500 and #h.rows[1].detail==0)
+press("history");press("review:1")
+assert(u.review.deck=="Red Deck")
+print("PASS: legacy 12-column history summary")
