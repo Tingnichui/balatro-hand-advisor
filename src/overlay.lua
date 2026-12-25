@@ -244,6 +244,10 @@ love.update=function(dt)
     else A.shop,A.discard=nil,nil end
     local fine,errTip=pcall(adviceTick,_G.G)
     if not fine then A.tip=nil;A.tipError=errTip end
+    if A.tip then
+        local okNote,note=pcall(function()return conversion(_G.G,A.tip.target,profile(_G.G))end)
+        if okNote and note then table.insert(A.tip.lines,{text=note,accent=true}) end
+    end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end

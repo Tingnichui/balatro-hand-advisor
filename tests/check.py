@@ -39,7 +39,7 @@ for rule in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
     events=events.replace(key,'\n'.join(pair))
     targets[path]=events
 for code in targets.values(): lua.compile(code)
-lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
+lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,profile=profile,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
 lua.execute("CardArea={}")
 for fn in ['align_cards','unhighlight_all','add_to_highlighted']:
     lua.execute(function('cardarea','function CardArea:'+fn+'('))

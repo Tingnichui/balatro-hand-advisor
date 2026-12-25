@@ -25,3 +25,19 @@ G.pack_cards.cards={item("c_hex","Spectral"),item("c_black_hole","Spectral")}
 frame()
 assert(a.tip.target==G.pack_cards.cards[2])
 print("PASS 0.10: pack position, planet base delta, money cap, spectral caution")
+
+G.STATE=10
+G.pack_cards.cards={item("c_death","Tarot",{max_highlighted=2})}
+G.hand.cards[1].seal="Blue"
+frame()
+assert(a.tip.lines[2].text:find("#2") and a.tip.lines[2].text:find("#1"))
+G.pack_cards.cards[1]=item("c_hanged_man","Tarot",{max_highlighted=2})
+frame()
+assert(a.tip.lines[2].text:find("2") and not a.tip.lines[2].text:find("1"))
+G.hand.cards[1].seal=nil
+assert(TEST.profile(G).main=="Pair")
+love.keypressed("f3")
+TEST.UI.tab="strategy"
+frame()
+love.keypressed("f3")
+print("PASS 0.11: copy direction, safe trim, archetype and strategy screen")

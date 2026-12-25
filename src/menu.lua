@@ -39,11 +39,20 @@ local function drawCenter(gfx,font,tr,num,names)
     end
     box(0,0,670,606,{0.036,0.075,0.11})
     text(26,20,tr("出牌助手","Hand Advisor"),green,1.22)
-    text(185,29,"v0.10",muted,0.75)
+    text(185,29,"v0.11",muted,0.75)
     button("exit",540,16,104,tr("关闭  F3","Close F3"))
-    button("prefs",26,77,297,tr("助手设置","Preferences"),UI.tab=="prefs")
-    button("history",333,77,311,tr("对局历史","Run history"),UI.tab=="history")
-    if UI.tab=="prefs" then
+    button("prefs",26,77,196,tr("助手设置","Preferences"),UI.tab=="prefs")
+    button("history",235,77,196,tr("对局历史","Run history"),UI.tab=="history")
+    button("strategy",444,77,200,tr("流派建议","Strategy"),UI.tab=="strategy")
+    if UI.tab=="strategy" then
+        local ok,lines=pcall(strategyText,_G.G)
+        if not ok then lines={tr("暂无可用数据","No data")} end
+        for i,v in ipairs(lines) do
+            local top=144+(i-1)*54
+            if i>=2 and i<=4 then box(26,top,618,48,{0.065,0.128,0.169}) end
+            text(39,top+8,v,i==1 and green or i==5 and yellow or i>=7 and muted or light,0.95,590)
+        end
+    elseif UI.tab=="prefs" then
         local function metric(top,label,val,dec,inc)
             text(31,top+6,label)
             button(dec,413,top,56,"-")

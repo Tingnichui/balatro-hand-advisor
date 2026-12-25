@@ -109,7 +109,7 @@ local function openMenu()
 end
 local function action(id)
     if id=="exit" then openMenu()
-    elseif id=="prefs" or id=="history" then UI.tab=id
+    elseif id=="prefs" or id=="history" or id=="strategy" then UI.tab=id
     elseif id=="privacy" then privacy()
     elseif id=="sort" then toggleSort()
     elseif id=="back" then H.page=math.max(1,H.page-1)
