@@ -29,7 +29,7 @@ for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PL
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):
     files['upstream/src/'+name+'.lua']=upstream('src/'+name+'.lua')
-with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.14.0-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.14.1-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name,data in files.items():
         path=dest/name
         path.parent.mkdir(parents=True,exist_ok=True)

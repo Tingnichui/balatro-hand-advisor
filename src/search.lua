@@ -44,12 +44,13 @@ local function signature(live)
         for k,v in pairs(x) do put(k);fields(v,depth-1) end
     end
     local g=live.GAME
+    put(live.jokers.config and live.jokers.config.card_limit)
     put(g.blind);put(g.blind.name);put(g.blind.chips);put(g.blind.disabled);put(g.chips);put(g.dollars)
     fields(g.hands,2);fields(g.current_round,2);fields(g.probabilities,1)
     put(#live.playing_cards);put(#live.deck.cards)
     for _,area in ipairs({live.hand,live.jokers,live.consumeables}) do
         for _,c in ipairs(area.cards) do
-            put(c);put(c.config and c.config.center and c.config.center.key);put(c.facing);put(c.debuff);put(c.seal);if c.base then put(c.base.id);put(c.base.suit) end
+            put(c);put(c.sell_cost);put(c.config and c.config.center and c.config.center.key);put(c.facing);put(c.debuff);put(c.seal);if c.base then put(c.base.id);put(c.base.suit) end
             fields(c.ability,2);fields(c.edition,1)
         end
     end

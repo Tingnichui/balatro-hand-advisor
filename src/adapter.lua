@@ -1,5 +1,12 @@
 -- G and DV are private upvalues shared only by this bundle and its simulator.
 local A = {visible=true, protect=true, picks={}, page=0}
+-- Vanilla stores Negative as a boolean, not as a numeric slot count.
+local function slot(c)
+    local e=c and c.edition
+    if not e then return 0 end
+    if e.negative or e.type=="negative" then return 1 end
+    return tonumber(e.card_limit) or 0
+end
 local function clone(t)
     local out={}
     for k,v in pairs(t) do out[k]=v end
@@ -19,8 +26,8 @@ local function score(live, ids, row, ordered)
         if live.jokers.config then
             G.jokers.config=clone(live.jokers.config)
             local limit=G.jokers.config.card_limit or 5
-            for _,j in ipairs(live.jokers.cards) do limit=limit-(j.edition and j.edition.card_limit or 0) end
-            for _,j in ipairs(row) do limit=limit+(j.edition and j.edition.card_limit or 0) end
+            for _,j in ipairs(live.jokers.cards) do limit=limit-slot(j) end
+            for _,j in ipairs(row) do limit=limit+slot(j) end
             G.jokers.config.card_limit=limit
         end
     end

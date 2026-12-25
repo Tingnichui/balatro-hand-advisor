@@ -80,23 +80,26 @@ local function render(live)
         return
     end
     if A.shop then
-        panel("shop",w-386*s,h*0.265,248)
-        gfx.rectangle("fill",0,0,372,248,14,14)
+        panel("shop",w-386*s,h*0.265,306)
+        gfx.rectangle("fill",0,0,372,306,14,14)
         line(12,tr("购买试算  $","Shop estimate  $")..num(A.shop.cost),mint)
         local r=A.shop.result
         if not r or r.unsupported or r.blocked then
             line(60,A.shop.co and tr("相同起手牌对比中","Sampling hands") or
               r and r.blocked and tr("资金或可替换槽位不足","No affordable eligible slot") or
               tr("无法可靠估计","Unsupported"),gold)
+            if r and r.protected then line(106,tr("负片已保护 · 卖出不会腾空位","Negative protected: no free slot"),gray) end
             return
         end
-        line(51,tr("8 手抽样 · 首选 ","8 samples · ")..(cn and UI.lang~="en" and names[r.name] or r.name),gray)
-        line(86,tr("均分下限 ","Mean low ")..num(r.before)..tr(" → "," > ")..num(r.after),white)
-        line(121,(r.sold and (tr("替换第 ","Replace #")..r.sold) or tr("新增","Add"))..
-            tr("  余额 $","  Cash $")..r.cash..tr("  利息变动 ","  Interest ")..(-r.lost),white)
-        line(164,r.after>r.before and tr("预计提分，值得考虑","Score improves") or
-            tr("未见提分，留意经济与成长","Check economy and growth"),gold)
-        line(203,tr("不含 Boss 与未来成长","Excludes Boss and growth"),gray)
+        line(51,tr("8 组抽样 · 首手 ","8 samples · ")..(cn and UI.lang~="en" and names[r.name] or r.name),gray)
+        line(86,(r.two and tr("两手合计均值 ","Two-play mean ") or tr("首手均值 ","First mean "))..num(r.before)..tr(" → "," > ")..num(r.after),white)
+        if r.two then line(118,tr("其中第二手 ","Second play ")..num(r.secondBefore)..tr(" → "," > ")..num(r.secondAfter),gray) end
+        line(150,tr("槽位 ","Slots ")..r.used.."/"..r.limit..tr(" → "," > ")..r.finalUsed.."/"..r.finalLimit..
+             (r.protected and tr(" · 负片已保护"," · Negative protected") or ""),mint)
+        line(183,tr("余额 $","Cash $")..r.cash..tr("  利息变动 ","  Interest ")..(-r.lost),white)
+        local label=r.sold and (tr("试换 #","Swap #")..r.sold.." "..localized(r.victim)) or tr("直接新增","Add directly")
+        line(220,r.after>r.before and label or tr("未见提分，暂不建议购买","No gain: consider saving"),gold)
+        line(258,tr("按得分下限估算 · 不含 Boss","Lower-bound samples · no Boss"),gray)
         return
     end
     local left,top=panel("play",w-386*s,h*0.265,403)
