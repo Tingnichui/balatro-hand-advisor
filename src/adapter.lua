@@ -13,7 +13,17 @@ local function score(live, ids, row)
     local blind=game.blind
     if not blind.disabled and blind.name=="The Hook" then return nil,"hook" end
     G=clone(live)
-    if row then G.jokers=clone(live.jokers); G.jokers.cards=row end
+    if row then
+        G.jokers=clone(live.jokers)
+        G.jokers.cards=row
+        if live.jokers.config then
+            G.jokers.config=clone(live.jokers.config)
+            local limit=G.jokers.config.card_limit or 5
+            for _,j in ipairs(live.jokers.cards) do limit=limit-(j.edition and j.edition.card_limit or 0) end
+            for _,j in ipairs(row) do limit=limit+(j.edition and j.edition.card_limit or 0) end
+            G.jokers.config.card_limit=limit
+        end
+    end
     G.GAME=clone(game)
     G.hand=clone(live.hand)
     G.GAME.blind=clone(blind)

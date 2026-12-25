@@ -210,3 +210,29 @@ BHA_audit("end",123456)
 assert(a.audit.miss and auditLog:find("123456"))
 a.audit=nil
 print("PASS: submission/settlement audit and mismatch logging")
+
+tick(10)
+assert(a.impacts and #a.impacts==4 and a.impacts[1].role=="copy")
+assert(a.impacts[2].role=="money")
+G.jokers.cards={plus,mul}
+tick(15)
+assert(a.impacts[2].loss==50 and a.impacts[1].after==104)
+assert(#G.jokers.cards==2 and a.current.lo==312)
+print("PASS: remove-one impacts without changing the actual row")
+
+local spare=cards[8]
+G.hand.cards={cards[1],cards[3]}
+G.jokers.cards={}
+G.deck.cards={cards[2],spare}
+G.GAME.current_round.discards_left=1
+G.GAME.blind.chips=50
+cards[2].highlighted=false
+tick(40)
+assert(a.discard and a.discard.result,a.discard and a.discard.err)
+local rec=a.discard.result
+assert(rec.exact and rec.rate==0.5 and rec.ids[1]==2 and #rec.ids==1)
+assert(G.deck.cards[1]==cards[2] and G.GAME.current_round.discards_left==1)
+G.GAME.current_round.discards_left=0
+tick(1)
+assert(not a.discard)
+print("PASS: exact discard 1/2, deck and discard count unchanged")

@@ -12,6 +12,7 @@ def upstream(name):
 dest=root/'dist'/'BalatroHandAdvisor'
 dest.mkdir(exist_ok=True,parents=True)
 parts=['\ndo','local function installAdvisor()', 'local G, DV',
+       'local function find_joker(name) local found={} for _,j in ipairs(G.jokers.cards) do if not j.debuff and j.ability.name==name then found[#found+1]=j end end return found end',
        'local function pseudorandom(_, low, high) return low and high and low or 0.5 end']
 for file in ('Init','Engine','Utils','Jokers/_Vanilla'):
     source=upstream('src/'+file+'.lua')
@@ -19,7 +20,7 @@ for file in ('Init','Engine','Utils','Jokers/_Vanilla'):
         # The upstream blind check reads env.poker_hands, but init only stores the name.
         source=source.replace('DV.SIM.env.scoring_name = hand_name','DV.SIM.env.scoring_name = hand_name; DV.SIM.env.poker_hands = poker_hands')
     parts.extend(['do',source,'end'])
-sources=['console.lua','adapter.lua','search.lua','sort.lua','audit.lua','overlay.lua']
+sources=['console.lua','adapter.lua','search.lua','sort.lua','audit.lua','contribution.lua','forecast.lua','overlay.lua']
 for name in sources:
     parts.append((root/'src'/name).read_text(encoding='utf8'))
 parts.extend(['end','installAdvisor()','end',''])
@@ -28,7 +29,7 @@ for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PL
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):
     files['upstream/src/'+name+'.lua']=upstream('src/'+name+'.lua')
-with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.3.1-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'dist'/'BalatroHandAdvisor-0.5.0-alpha.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name,data in files.items():
         path=dest/name
         path.parent.mkdir(parents=True,exist_ok=True)

@@ -87,6 +87,48 @@ local function render(live)
         line(370,tr("上手估分有误 · 实得 ","Last mismatch ")..num(A.audit.actual),gold)
     else line(370,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
         or tr("暗牌保护关 · 分数仅供参考","Privacy off · estimates only"),gold) end
+    if A.impacts and live.ROOM then
+        gfx.origin()
+        local unit=live.TILESCALE*live.TILESIZE
+        local labels={score="计分",utility="功能",money="经济",growth="成长",copy="复制"}
+        for i,d in ipairs(A.impacts) do
+            local c=live.jokers.cards[i]
+            if c and c.VT then
+                local x=(live.ROOM.T.x+c.VT.x)*unit
+                local y=(live.ROOM.T.y+c.VT.y+c.VT.h)*unit
+                local width=math.min(114*s,c.VT.w*unit*0.96)
+                local nxt=live.jokers.cards[i+1]
+                if nxt and nxt.VT then width=math.min(width,(nxt.VT.x-c.VT.x)*unit-2) end
+                if width>22 then
+                    local delta=d.loss and (d.loss==0 and "0%" or string.format("%+.0f%%",-d.loss)) or "?"
+                    local text=(d.negative and "+" or "")..tr(labels[d.role],d.role).." "..delta
+                    gfx.setColor(0.03,0.07,0.10,0.94)
+                    gfx.rectangle("fill",x,y,width,23*s,4,4)
+                    gfx.setColor(unpack(d.money and gold or white))
+                    gfx.print(text,x+3,y,0,math.min(0.74*s,(width-6)/font:getWidth(text)),0.74*s)
+                end
+            end
+        end
+        gfx.translate(w-386*s,h*0.265)
+        gfx.scale(s)
+    end
+    local forecast=A.discard
+    if forecast then
+        gfx.origin()
+        gfx.translate(w-772*s,h*0.265)
+        gfx.scale(s)
+        gfx.setColor(0.035,0.075,0.11,0.94)
+        gfx.rectangle("fill",0,0,372,forecast.result and 133 or 45,12,12)
+        local r=forecast.result
+        if r then
+            line(8,tr("建议弃位  ","Discard # ")..table.concat(r.ids,"  "),mint)
+            line(39,(r.exact and tr("枚举 ","Exact ") or tr("抽样 ","Sample "))..r.n..
+                tr(" 次 · 下手达标 "," · clear ")..string.format("%.0f%%",r.rate*100),white)
+            line(70,tr("常见首选 ","Top play ")..(cn and names[r.name] or r.name)..string.format(" %.0f%%",r.freq*100),white)
+            line(99,tr("下限均值 ","Mean low ")..num(math.floor(r.mean)),gold)
+        else line(8,forecast.co and tr("分析弃牌中","Analyzing discards") or
+            forecast.err and tr("弃牌估算不可用","Unavailable") or tr("暂无更优弃法","No better discard found"),gray) end
+    end
     local pick=A.picks[A.page]
     if pick then
         gfx.origin()
@@ -116,6 +158,11 @@ love.update=function(dt)
     else
         resetSort()
     end
+    if ok and A.active then
+        local success,err=pcall(contributions,_G.G)
+        if not success then A.impacts=nil;A.impactError=err end
+    else A.impacts=nil end
+    if ok then discardTick(_G.G) else A.discard=nil end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
