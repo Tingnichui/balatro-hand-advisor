@@ -57,3 +57,26 @@ frame()
 assert(a.budget.left==5 and G.GAME.dollars==5)
 G.GAME.modifiers.no_interest=false
 print("PASS 0.12: budget cap, voucher, interest-free deck, no imaginary sales")
+
+G.STATE=1
+G.hand.config.highlighted_limit=5
+for _,c in ipairs(G.hand.cards) do c.ability.forced_selection=nil;c.highlighted=false end
+G.hand.highlighted={}
+G.GAME.current_round.hands_left=2
+G.GAME.current_round.discards_left=0
+G.GAME.blind.chips=18
+G.GAME.chips=0
+G.GAME.blind.name="Small Blind"
+G.jokers.cards={}
+G.deck.cards={}
+frame(40)
+assert(a.route and a.route.result,a.route and a.route.err)
+assert(a.route.result.hit==16 and #a.route.result.steps==2 and #a.route.result.ids==1)
+assert(G.GAME.current_round.hands_left==2 and #G.hand.cards==2)
+G.GAME.blind.chips=10000
+frame(40)
+assert(a.route.result.hit==0)
+G.GAME.blind.name="The Mouth";G.GAME.blind.chips=999
+frame(20)
+assert(a.route.unsupported and not a.route.result)
+print("PASS 0.13: winning two plays, impossible target, dynamic Boss guard")

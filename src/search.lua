@@ -44,7 +44,7 @@ local function signature(live)
         for k,v in pairs(x) do put(k);fields(v,depth-1) end
     end
     local g=live.GAME
-    put(g.blind);put(g.blind.disabled);put(g.chips);put(g.dollars)
+    put(g.blind);put(g.blind.name);put(g.blind.chips);put(g.blind.disabled);put(g.chips);put(g.dollars)
     fields(g.hands,2);fields(g.current_round,2);fields(g.probabilities,1)
     put(#live.playing_cards);put(#live.deck.cards)
     for _,area in ipairs({live.hand,live.jokers,live.consumeables}) do

@@ -202,6 +202,23 @@ local function render(live)
             line(73,tr("小丑牌序  ","Jokers # ")..table.concat(j.order," "),gold)
         end
     end
+    if A.route then
+        local r=A.route.result
+        local offset=(forecast and 142 or 0)+(j and (j.changed and 116 or 54) or 0)
+        local height=r and 135 or 45
+        panel("route",w-772*s,h*0.265+offset*s,height)
+        gfx.rectangle("fill",0,0,372,height,12,12)
+        if r then
+            line(8,tr("本关达标 ","Clear blind ")..r.hit.."/"..r.n.."  "..string.format("%.0f%%",100*r.hit/r.n),mint)
+            line(39,tr("建议首手牌位 ","First play # ")..table.concat(r.ids," "),gold)
+            local values={}
+            for i,v in ipairs(r.steps) do values[i]=num(v) end
+            line(70,tr("逐手均分 ","Means ")..table.concat(values," / "),white)
+            line(101,tr("最多 ","Up to ")..r.limit..tr(" 手 · 不弃牌 · 估计"," plays · no discards · est."),gray)
+        else
+            line(9,A.route.co and tr("推演剩余出牌中","Forecasting") or tr("本关暂不估算","Forecast unavailable"),gray)
+        end
+    end
     local pick=A.picks[A.page]
     if pick then
         gfx.origin()
@@ -250,6 +267,8 @@ love.update=function(dt)
     end
     local economyOk,econErr=pcall(economyTick,_G.G)
     if not economyOk then A.budget=nil;A.economyError=econErr end
+    local pathOK,pathErr=pcall(routeTick,_G.G)
+    if not pathOK then A.route=nil;A.pathError=pathErr end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
