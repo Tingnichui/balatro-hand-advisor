@@ -24,5 +24,7 @@ spec=tomllib.loads((base/'lovely.toml').read_text())['patches'][0]['copy']
 assert spec['target']=='main.lua' and spec['position']=='append'
 mod=(base/spec['sources'][0]).read_text(encoding='utf8')
 lua.compile(read('main')+mod)
-lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
+lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,S=S,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
+lua.execute("CardArea={}")
+lua.execute(function('cardarea','function CardArea:align_cards('))
 lua.execute((root/'tests/spec.lua').read_text(encoding='utf8'))

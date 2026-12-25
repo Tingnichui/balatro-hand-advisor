@@ -43,7 +43,7 @@ local function render(live)
         gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
     end
     gfx.setColor(0.035,0.075,0.11,0.94)
-    gfx.rectangle("fill",0,0,372,354,14,14)
+    gfx.rectangle("fill",0,0,372,403,14,14)
     line(12,tr("出牌助手","HAND ADVISOR").."    "..tr("还差 ","Need ")..num(A.need),mint)
     if A.pause then
         line(63,A.pause=="hidden" and tr("有暗牌，已暂停预览","Hidden cards: paused")
@@ -69,8 +69,21 @@ local function render(live)
             line(y,range(v.lo,v.hi),v.lo>=A.need and mint or white,201,155)
         end
     end
-    line(284,tr("F6 隐藏   F7 标记推荐   F8 暗牌保护","F6 hide   F7 mark   F8 privacy"),gray)
-    line(315,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
+    local state=tr("等待计算","Waiting")
+    if S.status=="run" then state=tr("计算中 ","Searching ")..S.job.count
+    elseif S.status=="same" then state=tr("无需调整","No change")
+    elseif S.status=="manual" then state=tr("保留手动顺序","Manual order")
+    elseif S.status=="skip" or A.pause then state=tr("已暂停","Paused")
+    elseif S.gain then
+        local v=S.gain
+        state=range(v[1],v[3])..tr(" → "," > ")..range(v[2],v[4])
+        if v[1]>0 and v[1]~=v[2] then state=state..string.format("  +%.1f%%",100*(v[2]/v[1]-1)) end
+    end
+    line(275,tr("F9 小丑牌自动排序  ","F9 Auto-sort  ")..(S.on and tr("开","ON") or tr("关","OFF"))..
+         (S.unsaved and tr(" · 未保存"," · unsaved") or ""),S.on and mint or gray)
+    if S.on then line(304,state,gold) end
+    line(341,tr("F6 隐藏   F7 标记推荐   F8 暗牌保护","F6 hide   F7 mark   F8 privacy"),gray)
+    line(370,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
         or tr("暗牌保护关 · 分数仅供参考","Privacy off · estimates only"),gold)
     local pick=A.picks[A.page]
     if pick then
@@ -91,6 +104,16 @@ end
 love.update=function(dt)
     origUpdate(dt)
     local ok,err=pcall(update,_G.G)
+    if ok and A.active then
+        local sorted,reason=pcall(sortTick,_G.G)
+        if not sorted then
+            resetSort()
+            S.status="skip"
+            if S.err~=reason then print("[Hand Advisor sort]",reason);S.err=reason end
+        end
+    else
+        resetSort()
+    end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
@@ -105,9 +128,10 @@ love.draw=function()
     if not ok and err~=A.drawError then print("[Hand Advisor]",err);A.drawError=err end
 end
 love.keypressed=function(key,scan,repeatKey)
-    if key=="f6" or key=="f7" or key=="f8" then
+    if key=="f6" or key=="f7" or key=="f8" or key=="f9" then
         if repeatKey then return end
-        if key=="f6" then A.visible=not A.visible
+        if key=="f9" then toggleSort()
+        elseif key=="f6" then resetSort();A.visible=not A.visible
         elseif key=="f8" then A.protect=not A.protect;A.key=nil;A.active=false
         else A.page=(A.page+1)%(#A.picks+1) end
         return

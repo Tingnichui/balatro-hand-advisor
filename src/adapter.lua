@@ -6,11 +6,12 @@ local function clone(t)
     return setmetatable(out,getmetatable(t))
 end
 
-local function score(live, ids)
+local function score(live, ids, row)
     local game=live.GAME
     local blind=game.blind
     if not blind.disabled and blind.name=="The Hook" then return nil,"hook" end
     G=clone(live)
+    if row then G.jokers=clone(live.jokers); G.jokers.cards=row end
     G.GAME=clone(game)
     G.hand=clone(live.hand)
     G.GAME.blind=clone(blind)
@@ -39,8 +40,8 @@ local function score(live, ids)
             hi=result.score.max, cash=result.dollars}
 end
 
-local function preview(live, ids)
-    local ok,r,why=pcall(score,live,ids)
+local function preview(live, ids, row)
+    local ok,r,why=pcall(score,live,ids,row)
     G=nil
     if not ok then
         if A.lastError~=r then print("[Hand Advisor]",r) end

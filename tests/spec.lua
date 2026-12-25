@@ -98,3 +98,100 @@ love.update(0)
 assert(a.current.lo==312 and a.done<=12)
 assert(G.GAME.hands.Pair.played==0 and G.GAME.dollars==5)
 print("PASS: local hand evaluation, score ranges, state isolation, 218 combinations, controls")
+local s=TEST.S
+local clock=0
+love.timer.getTime=function() return clock end
+local stored
+love.filesystem={write=function(_,value) stored=value;return true end}
+local function tick(n)
+    for i=1,n do clock=clock+0.05;love.update(0.05) end
+    assert(not s.err and not a.updateError,s.err or a.updateError)
+end
+local function joker(key,ab)
+    return {config={center={key=key}},ability=ab or {},T={x=0,w=1,h=1},
+        states={drag={is=false}},shadow_parrallax={x=0}}
+end
+local mul=joker("j_duo",{x_mult=2,type="Pair"})
+local plus=joker("j_joker",{mult=4})
+G.TIMERS={REAL=0}
+G.HIGHLIGHT_H=1
+G.STATE_COMPLETE=true
+G.jokers={align_cards=CardArea.align_cards,config={type="joker",temp_limit=7},
+    T={x=0,y=0,w=10,h=2},card_w=1,children={},cards={mul,plus}}
+local row=G.jokers.cards
+local function swap() row[1],row[2]=row[2],row[1] end
+tick(5)
+assert(a.current.lo==208 and row[1]==mul)
+tick(6)
+assert(row[1]==plus and a.current.lo==312 and s.gain[1]==208 and s.gain[2]==312)
+assert(row[1].rank==1 and row[2].rank==2)
+swap()
+tick(12)
+assert(row[1]==mul and s.status=="manual")
+cards[2].highlighted=false
+tick(12)
+assert(row[1]==mul and s.status=="same")
+love.keypressed("f9")
+assert(stored=="off" and not s.on)
+cards[2].highlighted=true
+tick(15)
+assert(row[1]==mul)
+love.keypressed("f9")
+assert(stored=="on" and s.on)
+for i=3,7 do row[i]=joker("j_credit_card") end
+tick(12)
+assert(s.job and row[1]==mul)
+cards[2].highlighted=false
+tick(1)
+assert(not s.job and row[1]==mul)
+cards[2].highlighted=true
+tick(90)
+assert(row[1]==plus and row[2]==mul and a.current.lo==312)
+swap()
+cards[1].highlighted=false
+cards[2].highlighted=false
+tick(1)
+cards[1].highlighted=true
+tick(1)
+cards[1].highlighted=false
+tick(110)
+assert(row[1]==plus and a.picks[1].lo==1088)
+row[8]=joker("j_credit_card")
+row[1],row[2]=mul,plus
+tick(50)
+assert(row[1]==plus and row[2]==mul)
+row[1],row[2]=mul,plus
+row[1].states.drag.is=true
+tick(1)
+row[1].states.drag.is=false
+tick(30)
+assert(row[1]==mul and s.status=="manual")
+G.STATE=2
+tick(20)
+assert(row[1]==mul and not s.job)
+G.STATE=1
+row[1].pinned=true
+tick(20)
+assert(row[1]==mul and not s.job)
+row[1].pinned=false
+tick(12)
+love.keypressed("f9")
+tick(20)
+assert(not s.on and not s.job)
+print("PASS: actual CardArea alignment, manual override, F9, debounce, cancellation, 7/8 jokers")
+-- A copy effect should move from +4 to x2 when the resulting score is higher.
+local copy=joker("j_blueprint")
+G.jokers.cards={copy,plus,mul}
+cards[1].highlighted=true
+cards[2].highlighted=true
+love.keypressed("f9")
+tick(20)
+assert(a.current.lo==624 and G.jokers.cards[1]==plus and G.jokers.cards[2]==copy)
+local income=joker("j_credit_card")
+G.jokers.cards={copy,income,mul,plus}
+tick(20)
+for i,c in ipairs(G.jokers.cards) do
+    if c==copy then assert(G.jokers.cards[i+1]==income) end
+end
+assert(not s.err)
+print("PASS: Blueprint scoring and protected copy target")

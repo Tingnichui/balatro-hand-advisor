@@ -49,7 +49,7 @@ local function signature(live)
     put(#live.playing_cards);put(#live.deck.cards)
     for _,area in ipairs({live.hand,live.jokers,live.consumeables}) do
         for _,c in ipairs(area.cards) do
-            put(c);put(c.facing);put(c.debuff);put(c.seal);if c.base then put(c.base.id);put(c.base.suit) end
+            put(c);put(c.config and c.config.center and c.config.center.key);put(c.facing);put(c.debuff);put(c.seal);if c.base then put(c.base.id);put(c.base.suit) end
             fields(c.ability,2);fields(c.edition,1)
         end
     end
