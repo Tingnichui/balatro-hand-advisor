@@ -53,10 +53,10 @@ local function render(live)
         gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
     end
     gfx.setColor(0.035,0.075,0.11,0.94)
-    if A.tip then
-        local t=A.tip
+    if A.tip or A.budget then
+        local t=A.tip or A.budget
         local height=55+32*#t.lines
-        panel("advice",w-386*s,h*0.26,height)
+        panel(A.tip and "advice" or "budget",w-386*s,h*0.26,height)
         gfx.rectangle("fill",0,0,372,height,14,14)
         line(9,t.title,mint)
         for i,r in ipairs(t.lines) do line(13+32*i,r.text,r.accent and gold or white) end
@@ -248,6 +248,8 @@ love.update=function(dt)
         local okNote,note=pcall(function()return conversion(_G.G,A.tip.target,profile(_G.G))end)
         if okNote and note then table.insert(A.tip.lines,{text=note,accent=true}) end
     end
+    local economyOk,econErr=pcall(economyTick,_G.G)
+    if not economyOk then A.budget=nil;A.economyError=econErr end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
@@ -256,7 +258,7 @@ end
 love.draw=function()
     origDraw()
     UI.zones={}
-    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss or A.tip)) then return end
+    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss or A.tip or A.budget)) then return end
     gfx.push("all")
     local ok,err=pcall(render,_G.G)
     if ok and love.mouse and not love.mouse.isVisible() then

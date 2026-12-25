@@ -41,3 +41,19 @@ TEST.UI.tab="strategy"
 frame()
 love.keypressed("f3")
 print("PASS 0.11: copy direction, safe trim, archetype and strategy screen")
+
+G.STATE=3
+G.consumeables.config={card_limit=2}
+G.shop_jokers={cards={}}
+G.shop_vouchers={cards={item("v_grabber","Voucher",{},10)}}
+G.shop_booster={cards={item("p_standard_normal_1","Booster",{},4)}}
+G.shop_booster.cards[1].config.center.kind="Standard"
+G.GAME.dollars=35
+frame()
+assert(a.budget and a.budget.cost==10 and a.budget.left==25)
+G.GAME.dollars=5
+G.GAME.modifiers.no_interest=true
+frame()
+assert(a.budget.left==5 and G.GAME.dollars==5)
+G.GAME.modifiers.no_interest=false
+print("PASS 0.12: budget cap, voucher, interest-free deck, no imaginary sales")
