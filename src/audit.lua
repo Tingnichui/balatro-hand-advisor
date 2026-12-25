@@ -4,6 +4,7 @@ _G.BHA_audit=function(phase,actual)
     local live=_G.G
     local previous=pending
     pending=nil
+    if phase=="end" and actual then pcall(recordHand,live,actual,previous) end
     if phase=="start" then
         if not A.visible or not A.active or A.pause or not A.current or live.play.cards[1] then return end
         if A.key~=signature(live) then return end

@@ -40,9 +40,14 @@ local function render(live)
     end
     gfx.origin()
     gfx.setScissor()
-    gfx.translate(w-386*s,h*0.265)
-    gfx.scale(s)
     gfx.setFont(font)
+    if UI.menu then drawCenter(gfx,font,tr,num,names);return end
+    s=math.min(s*UI.scale/100,w/372,h/403)
+    local function panel(name,x,y,height)
+        local l,t=place(gfx,name,x,y,s,height)
+        gfx.setColor(0.035,0.075,0.11,UI.alpha/100)
+        return l,t
+    end
     local function line(y,msg,col,x,width)
         gfx.setColor(unpack(col or white))
         gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
@@ -51,8 +56,7 @@ local function render(live)
     if A.boss then
         local b=A.boss
         gfx.origin()
-        gfx.translate(w-386*s,12*s)
-        gfx.scale(s)
+        panel("boss",w-386*s,12*s,b.disabled and 85 or 165)
         gfx.rectangle("fill",0,0,372,b.disabled and 85 or 165,14,14)
         line(8,tr("Boss 预警 · "..b.rule[1],b.id),gold)
         if b.disabled then line(42,tr("有奇科特，预计禁用 Boss","Chicot active"),mint);return end
@@ -66,6 +70,7 @@ local function render(live)
         return
     end
     if A.shop then
+        panel("shop",w-386*s,h*0.265,248)
         gfx.rectangle("fill",0,0,372,248,14,14)
         line(12,tr("购买试算  $","Shop estimate  $")..num(A.shop.cost),mint)
         local r=A.shop.result
@@ -84,6 +89,7 @@ local function render(live)
         line(203,tr("不含 Boss 与未来成长","Excludes Boss and growth"),gray)
         return
     end
+    local left,top=panel("play",w-386*s,h*0.265,403)
     gfx.rectangle("fill",0,0,372,403,14,14)
     line(12,tr("出牌助手","HAND ADVISOR").."    "..tr("还差 ","Need ")..num(A.need),mint)
     if A.pause then
@@ -110,7 +116,7 @@ local function render(live)
             line(y,range(v.lo,v.hi),v.lo>=A.need and mint or white,201,155)
         end
     end
-    local state=tr("等待计算","Waiting")
+    local state=dropSelection() and tr("预选弃牌 · 暂停排序","Discard · paused") or tr("等待计算","Waiting")
     if S.status=="run" then state=tr("计算中 ","Searching ")..S.job.count
     elseif S.status=="same" then state=tr("无需调整","No change")
     elseif S.status=="manual" then state=tr("保留手动顺序","Manual order")
@@ -123,8 +129,15 @@ local function render(live)
     line(275,tr("F9 小丑牌自动排序  ","F9 Auto-sort  ")..(S.on and tr("开","ON") or tr("关","OFF"))..
          (S.unsaved and tr(" · 未保存"," · unsaved") or ""),S.on and mint or gray)
     if S.on then line(304,state,gold) end
-    line(341,tr("F6 隐藏   F7 标记推荐   F8 暗牌保护","F6 hide   F7 mark   F8 privacy"),gray)
-    if A.audit and A.audit.miss then
+    line(341,tr("F1 选手牌","F1 play"),mint,16,100)
+    line(341,tr("F2 选弃牌","F2 drop"),gold,135,100)
+    line(341,tr("F3 设置","F3 menu"),white,266,90)
+    zone(left+10*s,top+337*s,108*s,31*s,"play")
+    zone(left+129*s,top+337*s,109*s,31*s,"discard")
+    zone(left+251*s,top+337*s,118*s,31*s,"exit")
+    if UI.msg and love.timer.getTime()<UI.msg[3] then
+        line(370,tr(UI.msg[1],UI.msg[2]),gold)
+    elseif A.audit and A.audit.miss then
         line(370,tr("上手估分有误 · 实得 ","Last mismatch ")..num(A.audit.actual),gold)
     else line(370,A.protect and tr("暗牌保护开 · 分数仅供参考","Privacy on · estimates only")
         or tr("暗牌保护关 · 分数仅供参考","Privacy off · estimates only"),gold) end
@@ -143,7 +156,7 @@ local function render(live)
                 if width>22 then
                     local delta=d.loss and (d.loss==0 and "0%" or string.format("%+.0f%%",-d.loss)) or "?"
                     local text=(d.negative and "+" or "")..tr(labels[d.role],d.role).." "..delta
-                    gfx.setColor(0.03,0.07,0.10,0.94)
+                    gfx.setColor(0.03,0.07,0.10,UI.alpha/100)
                     gfx.rectangle("fill",x,y,width,23*s,4,4)
                     gfx.setColor(unpack(d.money and gold or white))
                     gfx.print(text,x+3,y,0,math.min(0.74*s,(width-6)/font:getWidth(text)),0.74*s)
@@ -156,9 +169,7 @@ local function render(live)
     local forecast=A.discard
     if forecast then
         gfx.origin()
-        gfx.translate(w-772*s,h*0.265)
-        gfx.scale(s)
-        gfx.setColor(0.035,0.075,0.11,0.94)
+        panel("discard",w-772*s,h*0.265,forecast.result and 133 or 45)
         gfx.rectangle("fill",0,0,372,forecast.result and 133 or 45,12,12)
         local r=forecast.result
         if r then
@@ -173,9 +184,7 @@ local function render(live)
     local j=A.joint and A.joint.result
     if j then
         gfx.origin()
-        gfx.translate(w-772*s,h*0.265+(forecast and 142*s or 0))
-        gfx.scale(s)
-        gfx.setColor(0.035,0.075,0.11,0.94)
+        panel("joint",w-772*s,h*0.265+(forecast and 142*s or 0),j.changed and 108 or 46)
         gfx.rectangle("fill",0,0,372,j.changed and 108 or 46,12,12)
         line(9,(j.full and tr("联合枚举 ","Exhaustive ") or tr("联合近似 ","Approx. "))..
             (j.changed and range(j.lo,j.hi) or tr("未找到更优解","No improvement")),j.changed and mint or gray)
@@ -202,8 +211,11 @@ local function render(live)
 end
 love.update=function(dt)
     origUpdate(dt)
+    pcall(historyTick,_G.G)
+    if UI.menu then return end
     local ok,err=pcall(update,_G.G)
-    if ok and A.active then
+    if not dropSelection() then UI.drop=nil end
+    if ok and A.active and not dropSelection() then
         local sorted,reason=pcall(sortTick,_G.G)
         if not sorted then
             resetSort()
@@ -228,18 +240,36 @@ love.update=function(dt)
 end
 love.draw=function()
     origDraw()
-    if not A.visible or not (A.active or A.shop or A.boss) then return end
+    UI.zones={}
+    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss)) then return end
     gfx.push("all")
     local ok,err=pcall(render,_G.G)
+    if ok and love.mouse and not love.mouse.isVisible() then
+        local x,y=love.mouse.getPosition()
+        if UI.menu or hit(x,y) or UI.drag then
+            gfx.origin()
+            gfx.setColor(0.03,0.07,0.10,1);gfx.circle("fill",x,y,6)
+            gfx.setColor(0.42,1,0.79,1);gfx.circle("fill",x,y,4)
+        end
+    end
     gfx.pop()
     if not ok and err~=A.drawError then print("[Hand Advisor]",err);A.drawError=err end
 end
 love.keypressed=function(key,scan,repeatKey)
+    if key=="f3" or (UI.menu and key=="escape") then
+        if not repeatKey then openMenu() end
+        return
+    end
+    if UI.menu then return end
+    if key=="f1" or key=="f2" then
+        if not repeatKey then quickPick(_G.G,key=="f2") end
+        return
+    end
     if key=="f6" or key=="f7" or key=="f8" or key=="f9" then
         if repeatKey then return end
         if key=="f9" then toggleSort()
         elseif key=="f6" then resetSort();A.visible=not A.visible
-        elseif key=="f8" then A.protect=not A.protect;A.key=nil;A.active=false
+        elseif key=="f8" then privacy()
         else A.page=(A.page+1)%(#A.picks+1) end
         return
     end

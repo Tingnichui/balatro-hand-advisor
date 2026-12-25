@@ -77,10 +77,17 @@ local function shopTick(live)
             offer=c;break
         end
     end
+    local now=love.timer.getTime()
+    if not offer and A.shop and (UI.drag and UI.drag.name=="shop" or now<(A.shop.untilTime or 0)) then
+        for _,c in ipairs(live.shop_jokers.cards) do if c==A.shop.offer then offer=c end end
+    elseif offer and love.mouse then
+        UI.shopGrace=now+1.5
+    end
     if not offer then A.shop=nil;return end
     local key=signature(live)..tostring(offer)..":"..tostring(offer.cost)
     if not A.shop or A.shop.key~=key then
         A.shop={key=key,cost=offer.cost or 0,co=coroutine.create(function()return shopEstimate(live,offer)end)}
     end
+    A.shop.offer,A.shop.untilTime=offer,UI.shopGrace
     if A.shop.co then slice(A.shop) end
 end

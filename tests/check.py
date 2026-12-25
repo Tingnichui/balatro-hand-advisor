@@ -27,16 +27,22 @@ import re
 boss_keys={line.strip().split(' =')[0].strip() for line in read('game').splitlines() if re.match(r'\s*bl_\w+\s*=\s*\{',line) and 'boss' in line}
 assert len(boss_keys)==28 and all(k+'={' in mod for k in boss_keys)
 lua.compile(read('main')+mod)
-events=read('functions/state_events')
+targets={}
 for rule in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
     pat=rule['pattern']
+    path=pat['target'][:-4]
+    events=targets.get(path,read(path))
     key=pat['pattern']
     assert sum(line.strip()==key for line in events.splitlines())==1
     pair=[key,pat['payload']]
     if pat['position']=='before':pair.reverse()
     events=events.replace(key,'\n'.join(pair))
-lua.compile(events)
-lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,S=S,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
+    targets[path]=events
+for code in targets.values(): lua.compile(code)
+lua.execute(mod.replace('\nend\ninstallAdvisor()', '\nTEST={A=A,S=S,H=H,UI=UI,loadHistory=loadHistory,loadUI=loadUI,calc=preview,combos=combos}\nend\ninstallAdvisor()'))
 lua.execute("CardArea={}")
-lua.execute(function('cardarea','function CardArea:align_cards('))
+for fn in ['align_cards','unhighlight_all','add_to_highlighted']:
+    lua.execute(function('cardarea','function CardArea:'+fn+'('))
 lua.execute((root/'tests/spec.lua').read_text(encoding='utf8'))
+
+lua.execute((root/'tests/controls.lua').read_text(encoding='utf8'))

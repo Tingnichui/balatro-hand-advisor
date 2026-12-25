@@ -24,3 +24,11 @@ pattern = "check_and_set_high_score('hand', hand_chips*mult)"
 position = "before"
 match_indent = true
 payload = "if BHA_audit then pcall(BHA_audit, 'end', math.floor(hand_chips*mult)) end"
+
+[[patches]]
+[patches.pattern]
+target = "game.lua"
+pattern = "self.GAME.selected_back_key = selected_back"
+position = "after"
+match_indent = true
+payload = "if BHA_startRun then pcall(BHA_startRun, saveTable ~= nil) end"
