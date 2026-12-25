@@ -53,6 +53,15 @@ local function render(live)
         gfx.print(msg,x or 16,y,0,math.min(1,(width or 340)/math.max(1,font:getWidth(msg))),1)
     end
     gfx.setColor(0.035,0.075,0.11,0.94)
+    if A.tip then
+        local t=A.tip
+        local height=55+32*#t.lines
+        panel("advice",w-386*s,h*0.26,height)
+        gfx.rectangle("fill",0,0,372,height,14,14)
+        line(9,t.title,mint)
+        for i,r in ipairs(t.lines) do line(13+32*i,r.text,r.accent and gold or white) end
+        return
+    end
     if A.boss then
         local b=A.boss
         gfx.origin()
@@ -233,6 +242,8 @@ love.update=function(dt)
         local worked,reason=pcall(function() discardTick(_G.G);shopTick(_G.G);jointTick(_G.G);bossTick(_G.G) end)
         if not worked then A.shop,A.discard=nil,nil;A.forecastError=reason end
     else A.shop,A.discard=nil,nil end
+    local fine,errTip=pcall(adviceTick,_G.G)
+    if not fine then A.tip=nil;A.tipError=errTip end
     if not ok then
         A.active=false
         if err~=A.updateError then print("[Hand Advisor]",err);A.updateError=err end
@@ -241,7 +252,7 @@ end
 love.draw=function()
     origDraw()
     UI.zones={}
-    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss)) then return end
+    if not UI.menu and (not A.visible or not (A.active or A.shop or A.boss or A.tip)) then return end
     gfx.push("all")
     local ok,err=pcall(render,_G.G)
     if ok and love.mouse and not love.mouse.isVisible() then

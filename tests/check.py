@@ -46,3 +46,5 @@ for fn in ['align_cards','unhighlight_all','add_to_highlighted']:
 lua.execute((root/'tests/spec.lua').read_text(encoding='utf8'))
 
 lua.execute((root/'tests/controls.lua').read_text(encoding='utf8'))
+
+lua.execute((root/'tests/versions.lua').read_text(encoding='utf8'))

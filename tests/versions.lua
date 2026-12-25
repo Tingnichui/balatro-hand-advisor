@@ -1,0 +1,27 @@
+local a=TEST.A
+local function frame(n)
+ for i=1,n or 1 do love.update(0.02) end
+ love.draw()
+ assert(not a.drawError and not a.tipError,a.drawError or a.tipError)
+end
+local function item(k,set,cfg,cost)
+ return {ability={set=set},config={center={key=k,config=cfg or {},name=k}},cost=cost or 3,states={hover={}}}
+end
+G.STATES.PLANET_PACK=9;G.STATE=9
+G.jokers.cards={};G.jokers.config.card_limit=5
+G.GAME.pack_choices=1
+G.GAME.hands.Pair.played=15
+G.GAME.hands.Pair.l_chips=15;G.GAME.hands.Pair.l_mult=1
+G.pack_cards={cards={item("c_mars","Planet",{hand_type="Four of a Kind"}),item("c_mercury","Planet",{hand_type="Pair"})}}
+frame()
+assert(a.tip.target==G.pack_cards.cards[2] and a.tip.lines[1].text:find("55"))
+G.STATES.TAROT_PACK=10;G.STATE=10
+G.pack_cards.cards={item("c_hermit","Tarot"),item("c_tower","Tarot")}
+G.GAME.dollars=24
+frame()
+assert(a.tip.lines[1].text:find("20"))
+G.STATES.SPECTRAL_PACK=11;G.STATE=11
+G.pack_cards.cards={item("c_hex","Spectral"),item("c_black_hole","Spectral")}
+frame()
+assert(a.tip.target==G.pack_cards.cards[2])
+print("PASS 0.10: pack position, planet base delta, money cap, spectral caution")

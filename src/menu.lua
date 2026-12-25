@@ -39,7 +39,7 @@ local function drawCenter(gfx,font,tr,num,names)
     end
     box(0,0,670,606,{0.036,0.075,0.11})
     text(26,20,tr("出牌助手","Hand Advisor"),green,1.22)
-    text(185,29,"v0.9",muted,0.75)
+    text(185,29,"v0.10",muted,0.75)
     button("exit",540,16,104,tr("关闭  F3","Close F3"))
     button("prefs",26,77,297,tr("助手设置","Preferences"),UI.tab=="prefs")
     button("history",333,77,311,tr("对局历史","Run history"),UI.tab=="history")
