@@ -30,7 +30,9 @@ for name in sources:
     parts.append((root/'src'/name).read_text(encoding='utf8'))
 parts.extend(['end','installAdvisor()','end',''])
 files={'advisor.lua':'\n'.join(parts),'upstream-LICENCE':upstream('LICENCE')}
-for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PLAN.md','docs/RELEASE.md','docs/PLAYTEST.md','analysis/review.py','analysis/seed_runs.py','analysis/seed_case.lua','analysis/seed_worker.py']+['src/'+n for n in sources]:
+offline=['src/rules.lua','src/decide.lua','src/rollout.lua','src/game.lua','analysis/observe.lua',
+         'tests/decision.lua','tests/observer.lua','tests/rollout.lua']
+for name in ['README.md','LICENSE','lovely.toml','NOTICE.md','build.py','docs/PLAN.md','docs/RELEASE.md','docs/PLAYTEST.md','analysis/review.py','analysis/seed_runs.py','analysis/seed_case.lua','analysis/seed_worker.py']+offline+['src/'+n for n in sources]:
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):
     files['upstream/src/'+name+'.lua']=upstream('src/'+name+'.lua')

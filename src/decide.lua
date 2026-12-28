@@ -58,9 +58,10 @@ local function betterPlay(a, b)
     return earlier(a, b)
 end
 
-local function bestPlay(hand)
+local function bestPlay(hand, tick)
     local best
     rules.plays(hand, function(play)
+        if tick then tick() end
         if not best or betterPlay(play, best) then best = play end
     end)
     return best
@@ -76,27 +77,27 @@ local function better(a, b)
     return betterPlay(a, b)
 end
 
-local function discard(s, slots)
+local function discard(s, slots, tick)
     local kept = rules.remaining(s.hand, slots)
     local size, hits, cases = #kept, 0, 0
     rules.each(#s.deck, math.min(#slots, #s.deck), function(draw)
         -- Choose the final play only after the new cards are visible.
         for i, slot in ipairs(draw) do kept[size + i] = s.deck[slot] end
-        if bestPlay(kept).score >= s.need then hits = hits + 1 end
+        if bestPlay(kept, tick).score >= s.need then hits = hits + 1 end
         cases = cases + 1
     end)
     return {kind = "discard", slots = slots, hits = hits, cases = cases}
 end
 
-local function extend(play, state)
-    local followup = bestPlay(rules.remaining(state.hand, play.slots))
+local function extend(play, state, tick)
+    local followup = bestPlay(rules.remaining(state.hand, play.slots), tick)
     if not followup then return end
     play.followup, play.used = followup, 2
     play.total = play.score + followup.score
     play.hits = play.total >= state.need and 1 or 0
 end
 
-function decide.solve(s)
+function decide.solve(s, tick)
     local problem = validate(s)
     if problem then return nil, problem end
     local n = #s.hand
@@ -104,6 +105,7 @@ function decide.solve(s)
 
     local options, winners = {}, {}
     rules.plays(s.hand, function(play)
+        if tick then tick() end
         play.total, play.used = play.score, 1
         play.hits, play.cases = play.score >= s.need and 1 or 0, 1
         options[#options + 1] = play
@@ -116,11 +118,11 @@ function decide.solve(s)
     elseif work(s) > MAX_SCORES then
         return nil, "search_limit"
     elseif s.hands == 2 then
-        for _, play in ipairs(options) do extend(play, s) end
+        for _, play in ipairs(options) do extend(play, s, tick) end
     elseif s.discards == 1 and #s.deck > 0 then
         for k = 1, math.min(5, n) do
             rules.each(n, k, function(slots)
-                options[#options + 1] = discard(s, slots)
+                options[#options + 1] = discard(s, slots, tick)
             end)
         end
     end

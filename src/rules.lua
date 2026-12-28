@@ -26,7 +26,8 @@ end
 local function classify(cards)
     local counts, low, high, flush = {}, 15, 0, #cards == 5
     for _, card in ipairs(cards) do
-        local rank = assert(rankOf(card), "invalid card")
+        -- A gold card has ordinary face value when played.
+        local rank = assert(rankOf(card:sub(1,1) == "$" and card:sub(2) or card), "invalid card")
         counts[rank] = (counts[rank] or 0) + 1
         low, high = math.min(low, rank), math.max(high, rank)
         flush = flush and card:sub(-1) == cards[1]:sub(-1)

@@ -28,6 +28,10 @@ def run(case):
         header = "SAVE_ID,GAME_PATH,MOD_PATH,SEED,LIMIT=" + ",".join(
             lua_string(s) for s in [identity,args.game,mod,seed]) + "," + str(args.rounds)
         script = root / "case.lua"
+        if args.observe:
+            header += "\nOBSERVE_ROOT=" + lua_string(HERE.parent)
+            for name in ("rules", "decide", "rollout", "game"):
+                header += f'\npackage.preload["src.{name}"]=assert(loadfile(OBSERVE_ROOT.."/src/{name}.lua"))'
         script.write_text(header+"\n"+(HERE/"seed_case.lua").read_text("utf8"),encoding="utf8")
         proc = subprocess.run([sys.executable,"-u",str(HERE/"seed_worker.py"),folder,str(script)],
                               cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=600)
@@ -39,13 +43,20 @@ def run(case):
     scores=[r for r in rows if r[3]=="score"]
     clears=sum(r[3]=="confirmed" and r[4]=="cash_out" for r in rows)
     status="target" if clears>=args.rounds else last[5] if last[3]=="stop" else "incomplete"
-    return [label,seed,clears,last[7],last[10],len(scores),sum(r[5]=="mismatch" for r in scores),status,identity]
+    result = [label,seed,clears,last[7],last[10],len(scores),sum(r[5]=="mismatch" for r in scores),status,identity]
+    if args.observe:
+        events = [line.split("\t") for line in path.with_name("observer.tsv").read_text("utf8").splitlines()]
+        checks = [row for row in events if row[0] == "score"]
+        result.extend([sum(row[0]=="preview" for row in events), sum(row[0]=="decision" for row in events),
+                       len(checks), sum(row[1]!=row[2] for row in checks)])
+    return result
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--mod",type=Path,default=HERE.parent/"advisor.lua" if (HERE.parent/"advisor.lua").exists() else HERE.parent/"dist/BalatroHandAdvisor/advisor.lua")
     parser.add_argument("--baseline",type=Path)
+    parser.add_argument("--observe",action="store_true",help="Record read-only comparisons using the source checkout")
     parser.add_argument("--rounds",type=int,choices=range(1,25),default=3)
     parser.add_argument("--repeat",type=int,default=1)
     parser.add_argument("--seeds",nargs="+",default=["CWTQ25FW","BHA20001","BHA37002"])
@@ -58,7 +69,10 @@ if __name__=="__main__":
     if args.baseline: builds.insert(0,("baseline",args.baseline.resolve(strict=True)))
     cases=[(name,mod,seed,args) for _ in range(args.repeat) for seed in args.seeds for name,mod in builds]
     writer=csv.writer(sys.stdout,lineterminator="\n")
-    writer.writerow("build seed cleared round chips hands misses status identity".split())
+    columns = "build seed cleared round chips hands misses status identity".split()
+    if args.observe:
+        columns.extend(["previews", "decisions", "checked", "differences"])
+    writer.writerow(columns)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         for result in pool.map(run,cases):
             writer.writerow(result)

@@ -27,12 +27,14 @@ G:start_up()
 G.SETTINGS.GAMESPEED=4
 G.SETTINGS.tutorial_complete=true
 G.SETTINGS.tutorial_progress={completed_parts={},forced_shop={}}
+local observe = OBSERVE_ROOT and dofile(OBSERVE_ROOT.."/analysis/observe.lua")
 local tick=love.timer.getTime
 local clock=0
 love.timer.getTime=function()return clock end
 local function step()
     clock=clock+0.03
     love.update(0.03)
+    if observe then observe() end
     if math.floor(clock*33.3333)%40~=0 then return end
     love.graphics.origin()
     love.draw()
