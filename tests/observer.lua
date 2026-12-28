@@ -158,4 +158,27 @@ local result = game.evaluate(v)
 result.decision.best.slots[1] = 99
 v.hand[1], v.unknown[1] = "?", "?"
 assert(same(test, other))
+-- Amber Acorn: only the public pre-blind set can affect the guessed row.
+local acorn,faces=fixture()
+local amber=game.new()
+acorn.jokers.cards={{facing="front",config={center={key="j_mime"}},ability={name="Mime"}},
+    {facing="front",config={center={key="j_baron"}},ability={name="Baron"}}}
+amber.read(acorn)
+deal(acorn,faces)
+acorn.GAME.blind.name="Amber Acorn"
+acorn.GAME.blind.boss=true
+acorn.jokers.cards={hidden(),hidden()}
+local maskedRow,rev=amber.read(acorn)
+assert(maskedRow.blocked=="hidden_joker")
+local worlds=assert(amber.worlds(rev,acorn,8))
+local orders={}
+for i,world in ipairs(worlds) do
+    local row=world.jokers.cards
+    assert(row[1].ability.name~=row[2].ability.name)
+    orders[row[1].ability.name]=true
+end
+assert(orders.Mime and orders.Baron)
+acorn.hand.cards[1].ability.perma_bonus=20
+amber.read(acorn)
+assert(not amber.current(rev))
 print("PASS: public snapshots, D06, D14, D16, blind reset, hidden discards and unsupported rules")

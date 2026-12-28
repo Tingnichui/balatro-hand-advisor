@@ -69,8 +69,8 @@ mark.deckCount = 2
 assert(select(2, game.evaluate(mark)) == "invalid_pool")
 
 -- D13. Try the remaining first moves before reporting a sample miss.
--- The shortlist protects the nines. Splitting them completes the flush.
-local rescue = run({hand={"2H","3H","5H","6H","9C","9D"}, unknown={"7H"},
+-- The shortlist protects the nines. Splitting them completes the straight.
+local rescue = run({hand={"2H","3C","5H","6S","9C","9D"}, unknown={"4H"},
     deckCount=1, hands=1, discards=2, need=200})
 assert(rescue.expanded and rescue.best.kind == "discard" and rescue.best.hits == 12)
 assert(#rescue.best.slots == 1 and rescue.best.slots[1] == 5)

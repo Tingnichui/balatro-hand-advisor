@@ -13,7 +13,8 @@ local function shuffle(cards, random)
     end
 end
 
-local function sampler(view, blind)
+function rollout.sampler(view, blind, isFace)
+    isFace = isFace or face
     local pool, faces, dark = {}, {}, 0
     for _, card in ipairs(view.hand) do
         if card == "?" then dark = dark + 1 end
@@ -23,7 +24,7 @@ local function sampler(view, blind)
         return nil, "invalid_pool"
     end
     for _, card in ipairs(view.unknown) do
-        local list = blind == "The Mark" and face(card) and faces or pool
+        local list = blind == "The Mark" and isFace(card) and faces or pool
         list[#list+1] = card
     end
     if blind == "The Mark" and #faces < unseen then return nil, "invalid_pool" end
@@ -167,7 +168,7 @@ end
 local function better(a, b)
     if a.hits ~= b.hits then return a.hits > b.hits end
     if a.cash ~= b.cash then return a.cash > b.cash end
-    if a.hits == 0 and a.total ~= b.total then return a.total > b.total end
+    if a.total ~= b.total then return a.total > b.total end
     return earlier(a, b)
 end
 
@@ -202,7 +203,8 @@ local function candidates(view, blind, samples, tick)
                 if card ~= "?" then
                     cards[#cards+1] = card
                     local rank = card:gsub("^%$", ""):sub(1,-2)
-                    cost = cost + ranks[rank]*10 + suits[card:sub(-1)] + (gold(card) and 5 or 0)
+                    local count = suits[card:sub(-1)]
+                    cost = cost + ranks[rank]*10 + count + (count>=4 and 18 or 0) + (gold(card) and 5 or 0)
                 end
             end
             local dark = k - #cards
@@ -219,7 +221,7 @@ end
 
 local function search(view, samples, tick)
     local blind = not view.disabled and view.blind
-    local draw, reason = sampler(view, blind)
+    local draw, reason = rollout.sampler(view, blind)
     if not draw then return nil, reason end
     local winners = {}
     local best = visibleBest(view.hand, blind, tick, winners, view.need)

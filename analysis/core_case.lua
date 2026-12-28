@@ -1,0 +1,124 @@
+local fs=love.filesystem
+fs.setIdentity(SAVE_ID)
+assert(fs.getSaveDirectory():find(SAVE_ID,1,true))
+fs.setSource(GAME_PATH)
+for _,m in ipairs({'timer','event','system','mouse','keyboard','math','data','image','sound','audio','joystick','thread','touch','video','font'}) do require('love.'..m) end
+love.audio.setVolume(0)
+love.window.setMode(960,540,{x=-5000,y=-5000,borderless=true})
+love.window.setMode=function() return true end
+love.window.updateMode=love.window.setMode
+love.window.setPosition=function()end
+love.window.setFullscreen=function()return true end
+love.mouse.setPosition=function()end
+love.mouse.setVisible=function()end
+love.system.openURL=function()return false end
+_RELEASE_MODE=true;_DEMO=false;arg={}
+local src=fs.read("functions/state_events.lua")
+src=src:gsub("(G%.FUNCS%.play_cards_from_highlighted = function%(e%))","%1\nif BHA_audit then pcall(BHA_audit,'start') end")
+src=src:gsub("(check_and_set_high_score%('hand', hand_chips%*mult%))","if BHA_audit then pcall(BHA_audit,'end',math.floor(hand_chips*mult)) end\n%1")
+package.preload['functions/state_events']=assert(loadstring(src))
+require("main")
+local f=assert(io.open(MOD_PATH,'rb'))
+local mod=f:read("*a");f:close()
+local source,n = mod:gsub("modules%['src.runtime'%]%.install%(%)","_CORE=modules _TESTP=modules['src.runtime'].install()")
+assert(n==1)
+assert(loadstring(source,"advisor"))()
+local checked,misses=0,0
+local audit=BHA_audit
+function BHA_audit(phase,actual)
+    audit(phase,actual)
+    local a=_TESTP.plan
+    if phase=="start" then
+        _TESTP.bounds=nil
+        for _,card in ipairs(G.hand.cards) do if card.facing~="front" then return end end
+        for _,j in ipairs(G.jokers.cards) do if j.facing~="front" then return end end
+        if not _TESTP.probed and #G.hand.cards>=5 then
+            _TESTP.probed=true
+            local n,failed=0,0
+            for k,center in pairs(G.P_CENTERS) do
+                if center.set=="Joker" then
+                    local ability={name=center.name,set=center.set,x_mult=center.config.Xmult or 1,
+                        type="",mult=0,steel_tally=0,stone_tally=0,caino_xmult=1,hands_played_at_create=0}
+                    for attr,value in pairs(center.config) do ability[attr]=value end
+                    local j={ability=ability,facing="front",config={center=center}}
+                    local ok,reason=pcall(_CORE["src.effects"].preview,G,{1,2,3,4,5},{j})
+                    if not ok or not reason then print("probe",k,reason) failed=failed+1 end
+                    n=n+1
+                end
+            end
+            print("JOKERS",n,failed)
+            local count,errors=0,0
+            for k,def in pairs(G.P_BLINDS) do
+                if def.boss then
+                    local blind=setmetatable({name=def.name,hands={},debuff=def.debuff,disabled=false},
+                        {__index=G.GAME.blind})
+                    local state={}
+                    for name,item in pairs(G.GAME) do state[name]=item end
+                    state.blind=blind
+                    local test=setmetatable({GAME=state},{__index=G})
+                    local ok,result=pcall(_CORE["src.effects"].preview,test,{1,2,3,4,5})
+                    if not ok or not result then print("boss",k,result) errors=errors+1 end
+                    count=count+1
+                end
+            end
+            print("BOSSES",count,errors)
+        end
+        _TESTP.bounds=a and a.kind=="play" and a
+        if _TESTP.bounds and not a.lo and not a.score then
+            _TESTP.bounds=_CORE["src.effects"].preview(G,a.slots)
+        end
+    elseif _TESTP.bounds then
+        local b=_TESTP.bounds
+        local lo,hi=b.lo or b.score,b.hi or b.score
+        if lo and hi and b.reason~="sampled effects" then
+            checked=checked+1
+            if actual<lo or actual>hi then
+                misses=misses+1
+                print("mismatch",lo,actual,hi,G.GAME.blind.name)
+                for _,j in ipairs(G.jokers.cards) do
+                    if j.facing=="front" then print(j.config.center.key,j.ability.mult) end
+                end
+            end
+        end
+        _TESTP.bounds=nil
+    end
+end
+G.SETTINGS.skip_splash="Yes"
+G.SETTINGS.tutorial_complete=true
+G:start_up()
+G.SETTINGS.GAMESPEED=4
+G.SETTINGS.tutorial_complete=true
+G.SETTINGS.tutorial_progress={completed_parts={},forced_shop={}}
+local tick=love.timer.getTime
+local clock=0
+love.timer.getTime=function()return clock end
+local function step()
+    clock=clock+0.03
+    love.update(0.03)
+    if math.floor(clock*33.3333)%40==0 then
+        love.graphics.origin()
+        love.draw()
+        love.graphics.flushBatch()
+    end
+end
+for i=1,55 do step() end
+G:start_run({seed=SEED,stake=1})
+for i=1,65 do step() end
+love.keypressed("f10")
+local maxStep,times=0,{}
+for i=1,180000 do
+    local start=tick()
+    local probing=not _TESTP.probed
+    step()
+    maxStep=math.max(maxStep,tick()-start)
+    if not (probing and _TESTP.probed) then times[#times+1]=_TESTP.lastStep or 0 end
+    if not _TESTP.on or _TESTP.clears>=LIMIT then break end
+end
+local p=_TESTP
+table.sort(times)
+print("ADVISOR_MS",times[math.ceil(#times*0.50)]*1000,times[math.ceil(#times*0.95)]*1000,times[#times]*1000)
+-- Victory may precede the last cash-out. Never infer a win from the count.
+local status=p.reason or (p.clears>=LIMIT and "target" or "limit")
+print("RESULT",SEED,p.clears,p.count,checked,misses,status,G.STATE,math.floor(maxStep*1000))
+love.quit()
+love.timer.sleep(0.3)
