@@ -12,6 +12,7 @@
 *.toml.bak
 .vscode/
 .idea/
+__pycache__/
 local/
 vendor/
 dist/

@@ -147,6 +147,23 @@ assert(evaluation.cash(g,25)==30 and evaluation.cash(g,24)==28)
 pair.l_chips,pair.l_mult=15,1
 pair.played=10
 local p=evaluation.profile(G)
+do
+    -- The row being priced can change the route, without changing the live row.
+    local half=joker("j_half",0)
+    local build=evaluation.forecast(p,{half})
+    assert(build.route=="Pair" and build.backup~=build.route and p.route~="Pair")
+    local scaling=evaluation.forecast(p,{green})
+    local fading=evaluation.forecast(p,{joker("j_popcorn",20)})
+    assert(scaling.later>scaling.now and fading.later<fading.now)
+    local final=setmetatable({ante=8},{__index=p})
+    local last=evaluation.forecast(final,{green})
+    assert(last.now==last.later)
+    -- Photograph doubles during card scoring, before ordinary joker mult.
+    local function power(row) return evaluation.roster(row,p,"Pair",17) end
+    assert(math.abs((power({photo,j})-power({photo}))-(power({j})-power({})))<0.001)
+    local hidden=setmetatable({facing="back"},{__index=function() error("private joker") end})
+    assert(power({hidden})==power({}))
+end
 local sly,wily=joker("j_sly",0),joker("j_wily",0)
 sly.ability.type,sly.ability.t_chips="Pair",50
 wily.ability.type,wily.ability.t_chips="Three of a Kind",100

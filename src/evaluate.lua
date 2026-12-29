@@ -36,13 +36,16 @@ function eval.profile(v)
     local scale=beforeBoss and (boss and boss.mult or 2) or (big and 1.5 or 1)
     p.beforeBoss=beforeBoss
     p.target=get_blind_amount and get_blind_amount(p.ante)*scale or (v.GAME.blind and v.GAME.blind.chips or 0)
-    p.turns=beforeBoss and p.boss=="bl_needle" and 1 or (resets.hands or 4)
+    p.normalTurns=resets.hands or 4
+    p.turns=beforeBoss and p.boss=="bl_needle" and 1 or p.normalTurns
     p.cash=v.GAME.dollars
     p.skips=v.GAME.skips or 0
     p.deckSize=#(v.playing_cards or {})
     p.discards=v.GAME.round_resets.discards or 3
     p.tarots=v.GAME.consumeable_usage_total and v.GAME.consumeable_usage_total.tarot or 0
-    p.route,p.backup,p.power=eval.route(p)
+    p.row=v.jokers.cards
+    p.nextTarget=get_blind_amount and get_blind_amount(math.min(8,p.ante+1)) or p.target
+    p.route,p.backup,p.power,p.second=eval.route(p)
     return p
 end
 
@@ -52,37 +55,47 @@ local lines={
     {"Three of a Kind",23,0.44},{"Straight",39,0.36},{"Flush",36,0.53},
     {"Full House",36,0.24},{"Four of a Kind",31,0.10}
 }
-local function strength(p,name,extra,chance,upgrade)
-    local h=p.hands[name]
-    if not h then return 0 end
-    local chips=(h.chips or 0)+extra
-    local mult=h.mult or 1
-    if upgrade==name then chips=chips+(h.l_chips or 0) mult=mult+(h.l_mult or 0) end
-    local owned=p.owned
-    if name=="Flush" then
-        for _,n in pairs(p.suits) do chance=math.max(chance,math.min(1,n/28)) end
-    elseif name=="Straight" and (owned.j_shortcut or owned.j_four_fingers) then chance=0.76
-    elseif name=="Two Pair" and owned.j_trousers then chance=0.88 end
-    if owned.j_supernova then mult=mult+h.played+1 end
-    if owned.j_half and (name=="Pair" or name=="High Card" or name=="Three of a Kind") then mult=mult+20 end
-    if owned.j_card_sharp and chance>0.8 then mult=mult*2 end
-    if p.boss=="bl_eye" and name==p.hand then chance=chance*0.75 end
-    return chips*mult*(chance+math.min(0.3,h.played*0.025))
-end
-
-function eval.route(p,upgrade)
+-- Compare the same candidate row across hands. Played counts are a weak
+-- preference so a new joker or several levels can change the main hand.
+function eval.route(p,upgrade,row,horizon)
     local best,backup,score,second=nil,nil,-1,-1
+    row=row or p.row
+    local owned={}
+    for _,j in ipairs(row) do
+        if j.facing~="back" then owned[key(j)]=true end
+    end
     for _,line in ipairs(lines) do
-        local value=strength(p,line[1],line[2],line[3],upgrade)
-        if value>score then
-            backup,second,best,score=best,score,line[1],value
-        elseif value>second then backup,second=line[1],value end
+        local name,extra,chance=line[1],line[2],line[3]
+        local h=p.hands[name]
+        if h then
+            if name=="Flush" then
+                for _,n in pairs(p.suits) do chance=math.max(chance,math.min(1,n/28)) end
+            elseif name=="Straight" and (owned.j_shortcut or owned.j_four_fingers) then chance=0.76
+            elseif name=="Two Pair" and owned.j_trousers then chance=0.83 end
+            chance=math.min(1,chance+math.min(0.15,h.played*0.015))
+            local value=eval.roster(row,p,name,extra,upgrade,horizon,owned)*chance
+            if value>score then
+                backup,second,best,score=best,score,name,value
+            elseif value>second then backup,second=name,value end
+        end
     end
     return best,backup,score,second
 end
 
+function eval.forecast(p,row)
+    local route,backup,now,second=eval.route(p,nil,row)
+    if p.beforeBoss and p.boss=="bl_eye" then now=(now+second)/2 end
+    local later=now*p.turns
+    if p.ante<8 then
+        local nextBlind=setmetatable({beforeBoss=false,turns=p.normalTurns},{__index=p})
+        local _,_,power=eval.route(nextBlind,nil,row,p.beforeBoss and 3 or 6)
+        later=power*p.normalTurns
+    end
+    return {route=route,backup=backup,now=now*p.turns,later=later}
+end
+
 function eval.planet(p,name)
-    local _,_,a,b=eval.route(p)
+    local a,b=p.power,p.second
     local _,_,x,y=eval.route(p,name)
     local gain=(x-a+0.4*(y-b))/math.max(1,a)
     local focus=p.hand==name and 5 or 0
@@ -90,7 +103,7 @@ function eval.planet(p,name)
     if name=="Two Pair" then focus=focus+3 end
     if name=="High Card" and p.owned.j_green_joker then focus=focus+5 end
     if p.ante<=3 and name~=p.hand and name~=p.route then gain=gain*0.35 end
-    if p.route==name then focus=focus+2 end
+    if p.route==name then focus=focus+4 end
     return math.min(10,12*gain)+focus+(p.owned.j_constellation and 6 or 0)
 end
 
@@ -144,16 +157,24 @@ end
 -- source of chips or additive mult more than a third copy of an existing one.
 local frequency={Pair=0.87,["Two Pair"]=0.45,["Three of a Kind"]=0.26,
     Straight=0.21,Flush=0.32,["Four of a Kind"]=0.04}
-function eval.roster(row,p)
-    local h=p.hands[p.hand] or {}
-    local chips,mult,x=(h.chips or 10)+24,h.mult or 2,1
+function eval.roster(row,p,name,extra,upgrade,horizon,owned)
+    local h=p.hands[name or p.hand] or {}
+    local chips,mult,x=(h.chips or 10)+(extra or 24),h.mult or 2,1
+    if upgrade and name==upgrade then
+        chips,mult=chips+(h.l_chips or 0),mult+(h.l_mult or 0)
+    end
+    horizon=horizon or 0
+    local short=name=="Pair" or name=="High Card" or name=="Three of a Kind"
+    local cardMult,added=1,0
+    local boss=p.beforeBoss and p.boss
     local uncommons,burglar=0,false
     for _,j in ipairs(row) do
-        if j.config.center.rarity==2 then uncommons=uncommons+1 end
-        if key(j)=="j_burglar" then burglar=true end
+        if j.facing~="back" and j.config.center.rarity==2 then uncommons=uncommons+1 end
+        if j.facing~="back" and key(j)=="j_burglar" then burglar=true end
     end
     for _,j in ipairs(row) do
-        local k,a=key(j),j.ability
+        local k,a="",{}
+        if j.facing~="back" then k,a=key(j),j.ability end
         local plus,base,factor=0,0,math.max(1,a.x_mult or 1)
         if k=="j_banner" then base=(burglar or p.beforeBoss and p.boss=="bl_water") and 0 or 25*p.discards
         elseif k=="j_burglar" then factor=1+3/math.max(p.turns,1)
@@ -163,49 +184,53 @@ function eval.roster(row,p)
         elseif k=="j_blue_joker" then base=math.max(0,p.deckSize-13)*2
         elseif k=="j_stuntman" then base=250
         elseif k=="j_bull" then base=math.max(0,p.cash-5)*2
-        elseif k=="j_ice_cream" then base=a.extra.chips
+        elseif k=="j_ice_cream" then base=math.max(0,a.extra.chips-5*(1+horizon))
         elseif k=="j_square" or k=="j_runner" or k=="j_castle" or k=="j_wee" then
-            base=a.extra.chips+(k=="j_square" and 20 or 10)
+            base=a.extra.chips+(k=="j_square" and 4 or 2)*(1+horizon)
         elseif k=="j_arrowhead" or k=="j_scary_face" or k=="j_odd_todd" then base=45
         elseif k=="j_stone" then base=(a.stone_tally or 0)*25
         elseif k=="j_abstract" then plus=3*#row
-        elseif k=="j_half" then plus=15
+        elseif k=="j_half" then plus=short and 20 or 0
         elseif k=="j_misprint" then plus=10
         elseif k=="j_mystic_summit" then plus=15
         elseif k=="j_gros_michel" then plus=15
-        elseif k=="j_supernova" then plus=p.played+2
+        elseif k=="j_supernova" then plus=(h.played or 0)+1+horizon
         elseif k=="j_smiley" or k=="j_even_steven" or k=="j_fibonacci" then plus=8
         elseif k=="j_fortune_teller" then plus=p.tarots
         elseif k=="j_swashbuckler" then plus=10
-        elseif k=="j_popcorn" then plus=math.max(0,(a.mult or 0)-4)
+        elseif k=="j_popcorn" then plus=math.max(0,(a.mult or 0)-4*math.floor(horizon/3))
         elseif k=="j_blackboard" then factor=2
         elseif k=="j_card_sharp" then
             factor=(p.beforeBoss and (p.boss=="bl_eye" or p.turns==1 and not burglar)) and 1 or 2
         elseif k=="j_acrobat" then factor=p.turns==1 and not burglar and 3 or 1.45
-        elseif k=="j_photograph" then factor=1.6
-        elseif k=="j_ancient" then factor=2.5
+        elseif k=="j_photograph" then
+            if boss~="bl_plant" then cardMult=cardMult*(owned and owned.j_hanging_chad and 5 or 1.65) end
+        elseif k=="j_ancient" then cardMult=cardMult*(short and 1.6 or 2.2)
         elseif k=="j_cavendish" then factor=3
         elseif k=="j_throwback" then factor=1+0.25*p.skips
         elseif k=="j_drunkard" then factor=1.05
-        elseif k=="j_ride_the_bus" or k=="j_green_joker" then plus=(a.mult or 0)+math.max(2,10-p.ante)
-        elseif k=="j_trousers" then plus=(a.mult or 0)+math.max(1,7-p.ante)
-        elseif k=="j_hologram" then factor=factor+(p.ante<6 and 0.75 or 0.25)
-        elseif k=="j_constellation" then factor=factor+(p.ante<6 and 0.5 or 0.15)
+        elseif k=="j_ride_the_bus" or k=="j_green_joker" then plus=(a.mult or 0)+1+horizon
+        elseif k=="j_trousers" then plus=(a.mult or 0)+(name=="Two Pair" and 2 or 0)+horizon*0.8
+        elseif k=="j_hologram" then factor=factor+horizon*0.09
+        elseif k=="j_constellation" then factor=factor+horizon*0.06
         elseif k=="j_baseball" then factor=1.5^math.max(0,uncommons-1)
-        elseif k=="j_baron" then factor=1.5^(p.kings/6)
+        elseif k=="j_baron" then cardMult=cardMult*(boss=="bl_plant" and 1 or 1.5^(p.kings/6))
         elseif k=="j_drivers_license" then factor=p.enhanced>=16 and 3 or 1
         else
             local rate=frequency[a.type] or 0.5
-            if a.type==p.hand then rate=math.min(1,rate*1.5) end
+            if name then
+                rate=(a.type==name or a.type=="Pair" and (name=="Two Pair" or name=="Three of a Kind"
+                    or name=="Full House" or name=="Four of a Kind")) and 1 or 0
+            elseif a.type==p.hand then rate=math.min(1,rate*1.5) end
             plus=(a.mult or 0)+(a.t_mult or 0)*rate
             base=(a.t_chips or 0)*rate
         end
-        local e=j.edition or {}
+        local e=j.facing~="back" and j.edition or {}
         chips=chips+base+(e.chips or 0)
-        mult=mult+plus+(e.mult or 0)
+        added=added+plus+(e.mult or 0)
         x=x*factor*(e.x_mult or 1)
     end
-    return math.max(1,chips*mult*x)
+    return math.max(1,chips*(mult*cardMult+added)*x)
 end
 
 function eval.danger(p)

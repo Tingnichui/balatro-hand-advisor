@@ -36,12 +36,12 @@ python analysis/summarize.py results.json
 
 ### 整局复盘与版本对照
 
-下面的命令在固定的 100 局上回归。每次运行使用新的报告文件名和日志目录。两个进程可以并行运行，内存紧张时改用 `--jobs 1`。
+下面的命令在固定的 100 局上回归。每次运行使用新的报告文件名和日志目录。两个进程可以并行运行，内存紧张时改用 `--jobs 1`。将 `holdout100.txt` 换成 `holdout_next100.txt` 可复测第二组 100 局，比较时需要选择使用同一组种子的报告。
 
 ```powershell
 python -B tests/reports.py
 python -B analysis/core_runs.py "游戏目录/Balatro.exe" --fast --jobs 2 --holdout holdout100.txt --trace local/trial --report trial.json
-python -B analysis/replay.py trial.json local/trial trial.md --before analysis/baseline100.json
+python -B analysis/replay.py trial.json local/trial trial.md --before analysis/boss100.json
 ```
 
 单独复盘时省略 `--before` 和后面的文件名。基准报告保存在源码仓库中。验收未通过时运行器返回非零退出码，已保存的报告仍可复盘。日志按种子记录入关状态、操作请求、成交确认与出牌结算。记录只在隔离运行器内启用，决策不读取这些日志。快速模式不用于测试正常游戏帧率。

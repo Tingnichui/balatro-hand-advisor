@@ -68,7 +68,9 @@ local function value(c,p)
     if k=="j_throwback" and p.skips<2 then return 1 end
     if k=="j_vampire" and p.enhanced<4 and (a.x_mult or 1)<=1 then return 1 end
     if k=="j_baseball" and p.ante>4 then bonus=bonus-3 end
-    if k=="j_ancient" or k=="j_baseball" or k=="j_cavendish" then bonus=bonus+7 end
+    if k=="j_baseball" or k=="j_cavendish" then bonus=bonus+7 end
+    if k=="j_ancient" and p.level>=3 then bonus=bonus+4 end
+    if k=="j_green_joker" or k=="j_blackboard" or k=="j_burglar" then bonus=bonus+6 end
     if k=="j_card_sharp" and p.played>4 then bonus=bonus+2 end
     if k=="j_luchador" and p.beforeBoss and eval.danger(p) then return 25 end
     if k=="j_abstract" and p.ante<4 then bonus=bonus+2 end
@@ -78,7 +80,7 @@ local function value(c,p)
     if k=="j_credit_card" or k=="j_seance" or k=="j_delayed_grat" or k=="j_matador" then return 0 end
     if k=="j_lucky_cat" and p.ante>=4 and (a.x_mult or 1)<=1 then return 1 end
     if k=="j_blueprint" or k=="j_brainstorm" then return 22 end
-    if k=="j_hanging_chad" or k=="j_photograph" then bonus=bonus+5 end
+    if k=="j_hanging_chad" or (k=="j_photograph" and p.level>=3) then bonus=bonus+5 end
     if k=="j_constellation" or k=="j_hologram" or k=="j_card_sharp" then bonus=bonus+5 end
     if k=="j_stencil" and not next(p.owned) then bonus=bonus+5 end
     if k=="j_abstract" or k=="j_half" or k=="j_misprint" or k=="j_gros_michel" then bonus=bonus+3 end
@@ -172,15 +174,16 @@ function market.shop(v,rolls)
     local reserve=math.min(math.max(0,cash),p.reserve)
     if #v.jokers.cards<2 or not eval.danger(p) then reserve=0 end
     local best,top=nil,0
-    local base=eval.roster(v.jokers.cards,p)
-    local projected=base*p.turns
+    local base=eval.forecast(p,v.jokers.cards)
+    local projected=base.now
+    local behind=base.later<p.nextTarget*1.15
     -- A single lucky flush can make an empty row look safe for four hands.
     local empty=#v.jokers.cards==0
-    local danger=empty or projected<p.target*0.95 or p.ante>=8
+    local danger=empty or projected<p.target*1.1 or p.ante>=8
         or (p.beforeBoss and (eval.danger(p) or p.boss=="bl_pillar" and #v.jokers.cards<2))
     local bank=0
     if not danger and p.ante<7 then
-        bank=projected>=p.target*1.6 and 25 or 15
+        bank=projected>=p.target*1.6 and not behind and 25 or 15
         if p.beforeBoss and p.ante>=2 then bank=math.min(bank,p.ante<4 and 15 or 10) end
     end
     local function offer(plan,rank)
@@ -205,9 +208,13 @@ function market.shop(v,rolls)
         row[#row+1]=c
         local delta=value(c,p)+eval.synergy(row)-eval.synergy(v.jokers.cards)
         if victim then delta=delta-value(victim,p) end
-        local ratio=eval.roster(row,p)/base
-        delta=delta+math.log(ratio)*((danger or p.ante>=4) and 17 or 10)
-        if victim and ratio<0.9 and k~="j_blueprint" and k~="j_brainstorm" then return -100 end
+        local candidate=eval.forecast(p,row)
+        local ratio=candidate.now/base.now
+        local weight=danger and 0.15 or (behind and 0.6 or 0.4)
+        local gain=(1-weight)*math.log(ratio)+weight*math.log(candidate.later/base.later)
+        delta=delta+gain*((danger or p.ante>=4) and 24 or 12)
+        if victim and ratio<0.9 and candidate.now<p.target*1.2
+            and k~="j_blueprint" and k~="j_brainstorm" and k~="j_luchador" then return -100 end
         local left=(victim and market.afterSale(g,victim) or cash)-c.cost-reserve
         local combo=0
         for _,next in ipairs(v.shop_jokers.cards) do

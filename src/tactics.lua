@@ -287,7 +287,7 @@ function tactics.choose(live, tick, worlds, sample)
                 if name~=best.name and candidate.score>0 and (not different or candidate.score>different.score
                     or (candidate.score==different.score and name<different.name)) then different=candidate end
             end
-            local move=future.choose(live,best,different,exchange(cards,best),refills,tick)
+            local move=future.choose(live,best,different,exchange(cards,best),refills,tick,byName)
             if move~=best then move.reason=move.reason or "two hands" return move end
             if best.score>0 and (best.hi>=need or round.hands_left>1) then best.reason="two hands" best.alternative=second return best end
         end
