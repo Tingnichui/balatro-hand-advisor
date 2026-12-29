@@ -83,11 +83,12 @@ local function visibleBest(hand, blind, tick, winners, need)
         end
     end
     local best
-    rules.plays(cards, function(move)
+    rules.scan(cards, function(slots, score, name)
         tick()
-        if blind == "The Psychic" and #move.slots < 5 then return end
-        move.cash = cash
-        for i, slot in ipairs(move.slots) do
+        if blind == "The Psychic" and #slots < 5 then return end
+        if best and score < best.score and (not winners or score < need) then return end
+        local move = {kind="play", slots={}, name=name, score=score, cash=cash}
+        for i, slot in ipairs(slots) do
             if gold(cards[slot]) then move.cash = move.cash - 3 end
             move.slots[i] = positions[slot]
         end
@@ -104,21 +105,13 @@ end
 local function follow(hand, best, need, hands, discards, stock)
     if best and best.score>=need then return best end
     if discards>0 and stock>0 and (not best or best.score<120) then
-        -- Protect four to a flush even when a low pair is currently worth more.
-        local bySuit={}
-        for _,card in ipairs(hand) do
-            local s=card:sub(-1)
-            if s~="?" then bySuit[s]=(bySuit[s] or 0)+1 end
-        end
-        for _,s in ipairs({"C","D","H","S"}) do
-            if bySuit[s]==4 then
-                local drop={}
-                for i,card in ipairs(hand) do
-                    if card:sub(-1)~=s and #drop<5 then drop[#drop+1]=i end
-                end
-                if #drop>0 then return {kind="discard",slots=drop} end
+        local choice
+        rules.draws(hand,function(slots,name)
+            if not choice and (name~="Three suited" or discards>=2 and (not best or best.score<70)) then
+                choice={kind="discard",slots=slots}
             end
-        end
+        end)
+        if choice then return choice end
     end
     if best and best.score * hands >= need then return best end
     if best and (discards == 0 or stock == 0) then
@@ -232,6 +225,22 @@ local function candidates(view, blind, samples, tick)
             end
             if view.discards > 0 and view.deckCount > 0 then add("discard", slots, dark, -cost) end
         end)
+    end
+    -- Promote complete draw plans without changing the exhaustive fallback.
+    if #view.hand>=7 and view.deckCount>0 then
+        local promote={}
+        rules.draws(view.hand,function(slots,name)
+            if name~="Three suited" or view.discards>=2 then promote[table.concat(slots,",")]=true end
+        end)
+        local rest={}
+        for _,move in ipairs(extra) do
+            -- With few discards left, score the spare cards while holding the draw.
+            local playable=move.kind=="play" and view.hands>1 and view.discards<=1
+            if (move.kind=="discard" or playable) and promote[table.concat(move.slots,",")] then
+                shortlist[#shortlist+1]=move
+            else rest[#rest+1]=move end
+        end
+        extra=rest
     end
     for _, group in pairs(groups) do shortlist[#shortlist+1] = group.move end
     return #shortlist > 0 and shortlist or options, extra

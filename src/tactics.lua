@@ -58,35 +58,14 @@ local function exchange(cards, best)
     if #slots>0 then return {kind="discard",slots=slots,reason="improve hand",alternative=best} end
 end
 
--- With little score support, three of a suit or an open straight has more
--- useful refills than protecting a single low pair. Avoid disabled suits.
 local function openingDraw(cards,discards)
-    local suits,ranks={},{}
-    for i,c in ipairs(cards) do
-        if not c.debuff then
-            local s,r=c.base.suit,c.base.id
-            suits[s]=suits[s] or {}
-            suits[s][#suits[s]+1]=i
-            ranks[r]=ranks[r] or i
+    local draw
+    rules.draws(cards,function(slots,name)
+        if not draw and (name~="Three suited" or discards>=2) then
+            draw={kind="discard",slots=slots,reason="draw for hand"}
         end
-    end
-    local keep={}
-    for _,s in ipairs({"Clubs","Diamonds","Hearts","Spades"}) do
-        if suits[s] and #suits[s]>#keep then keep=suits[s] end
-    end
-    if #keep<4 then
-        for high=13,5,-1 do
-            if ranks[high] and ranks[high-1] and ranks[high-2] and ranks[high-3] then
-                keep={ranks[high],ranks[high-1],ranks[high-2],ranks[high-3]}
-                break
-            end
-        end
-    end
-    if #keep<4 and (discards<2 or #keep<3) then return end
-    local preserve,drop={},{}
-    for _,i in ipairs(keep) do preserve[i]=true end
-    for i=1,#cards do if not preserve[i] and #drop<5 then drop[#drop+1]=i end end
-    if #drop>0 then return {kind="discard",slots=drop,reason="draw for hand"} end
+    end)
+    return draw
 end
 
 -- Re-evaluate every step after the game confirms it. Never assume a future draw.
@@ -289,6 +268,7 @@ function tactics.choose(live, tick, worlds, sample)
     end
     if sample and not next(forced) and best.lo<need and best.score*round.hands_left<need*1.35
         and (not state.blind.boss or not blind or blind=="The Mouth" or blind=="The Eye"
+            or blind=="The Water" or blind=="The Manacle"
             or blind=="The Wall" or blind=="Violet Vessel" or blind=="The Needle")
         and #live.deck.cards>0 and not state.modifiers.flipped_cards then
         local refills=sample()

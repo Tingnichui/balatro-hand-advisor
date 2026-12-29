@@ -8,6 +8,11 @@ local hand=G.hand.cards
 local pair=G.GAME.hands.Pair
 pair.level,pair.chips,pair.mult=2,25,3
 check({1,2},123)
+G.GAME.blind.name="The Arm"
+pair.s_chips,pair.l_chips,pair.s_mult,pair.l_mult=10,15,2,1
+check({1,2},52)
+assert(pair.level==2 and pair.chips==25 and pair.mult==3 and pair.played==0)
+G.GAME.blind.name=nil
 pair.level,pair.chips,pair.mult=1,10,2
 hand[1].edition={chips=50}
 check({1,2},152)
@@ -66,6 +71,10 @@ math.random=function() error("real RNG") end
 hand[3].ability.effect="Stone Card"
 hand[3].ability.bonus=50
 check({1,2,3},152)
+local even,odd=joker("j_even_steven",0),joker("j_odd_todd",0)
+even.ability.extra,odd.ability.extra=4,31
+assert(effects.preview(G,{1,2,3},{even}).lo==760)
+assert(effects.preview(G,{1,2,3},{odd}).lo==152)
 math.random=original
 
 local market=core["src.market"]
@@ -91,6 +100,7 @@ assert(next.GAME.blind.only_hand=="Pair" and not blind.only_hand)
 assert(next.GAME.current_round.hands_left==3 and g.current_round.hands_left==4)
 assert(next.jokers.cards[1].ability.mult==4 and green.ability.mult==3)
 assert(next.GAME.hands.Pair.played==1 and pair.played==0)
+assert(next.GAME.hands.Flush~=g.hands.Flush)
 assert(#next.deck.cards==0 and #G.deck.cards==2 and #next.hand.cards==8)
 next=effects.nextHand(G,{kind="discard",slots={1}},{hand[5]})
 assert(next.jokers.cards[1].ability.mult==2 and green.ability.mult==3)
@@ -103,6 +113,27 @@ assert(math.abs(after.jokers.cards[1].ability.x_mult-1.98)<1e-8 and ramen.abilit
 G.jokers.cards={}
 blind.disabled=true
 local evaluation=core["src.evaluate"]
+-- A three-play line must consume each sampled card at most once.
+do
+    local advance,deck=effects.nextHand,G.deck.cards
+    local draws={hand[1],hand[2],hand[3],hand[4],hand[5],hand[6],hand[7],hand[8]}
+    G.deck.cards=draws
+    g.current_round.hands_left,g.current_round.discards_left,blind.chips=3,0,100000
+    local tails=0
+    effects.nextHand=function(v,move,draw)
+        if v~=G then
+            tails=tails+1
+            assert(#draw==#v.deck.cards and draw[1]==draws[#draws-#draw+1])
+        end
+        return advance(v,move,draw)
+    end
+    local first=effects.preview(G,{1,2})
+    local second=effects.preview(G,{8})
+    assert(core["src.future"].choose(G,first,second,nil,{{refill=draws}}))
+    assert(tails==2 and g.chips==0 and pair.played==0)
+    effects.nextHand,G.deck.cards=advance,deck
+    g.current_round.hands_left,g.current_round.discards_left,blind.chips=4,2,300
+end
 local summit,burglar=joker("j_mystic_summit",0),joker("j_burglar",0)
 summit.ability.extra={mult=15,d_remaining=0}
 assert(evaluation.synergy({burglar,summit})>evaluation.synergy({burglar,joker("j_banner",0)}))
@@ -162,6 +193,10 @@ assert(evaluation.cash(g,25)==30 and evaluation.cash(g,24)==28)
 pair.l_chips,pair.l_mult=15,1
 pair.played=10
 local p=evaluation.profile(G)
+assert(not evaluation.reroll({boss="bl_final_leaf",owned={},enhanced=2}))
+assert(evaluation.reroll({boss="bl_final_leaf",owned={j_photograph=true},enhanced=2}))
+assert(evaluation.reroll({boss="bl_final_acorn",owned={j_blueprint=true}}))
+assert(not evaluation.reroll({boss="bl_final_vessel",owned={j_luchador=true}}))
 do
     -- The row being priced can change the route, without changing the live row.
     local half=joker("j_half",0)

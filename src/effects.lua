@@ -8,11 +8,35 @@ local function copy(t)
 end
 
 -- The simulator already copies card abilities, editions and joker counters.
-DV.SIM.manage_state = function() end
+-- Most are flat. Delegate nested, cyclic and metatable data to the simulator.
+local deepCopy = DV.SIM.deep_copy
+DV.SIM.deep_copy = function(value)
+    if type(value) ~= "table" then return value end
+    if getmetatable(value) then return deepCopy(value) end
+    local out = {}
+    for k,v in pairs(value) do
+        if type(k) == "table" or type(v) == "table" then return deepCopy(value) end
+        out[k] = v
+    end
+    return out
+end
+
+-- After init only the scoring hand changes (play counters, Arm, Space Joker).
+DV.SIM.manage_state = function(mode)
+    if mode == "SAVE" then
+        local hands, name = G.GAME.hands, DV.SIM.env.scoring_name
+        hands[name] = DV.SIM.deep_copy(hands[name])
+    end
+end
 -- Card:is_face() excludes debuffed faces for Ride the Bus and Photograph.
 local face=DV.SIM.is_face
 DV.SIM.is_face=function(card)
     return not card.debuff and face(card)
+end
+-- Stone has no rank. Its simulator placeholder can otherwise pass as even.
+local parity=DV.SIM.check_rank_parity
+DV.SIM.check_rank_parity=function(card,even)
+    return card.ability.effect~="Stone Card" and parity(card,even)
 end
 
 local function score(live, slots, row, pair, advance)
@@ -20,7 +44,7 @@ local function score(live, slots, row, pair, advance)
     for i, slot in ipairs(slots) do use[slot] = i end
     hookSlots = {pair[1], pair[2]}
     local state = copy(live.GAME)
-    state.hands = DV.SIM.deep_copy(state.hands)
+    state.hands = copy(state.hands)
     state.current_round = copy(state.current_round)
     state.pseudorandom = {}
     state.blind = copy(state.blind)
@@ -58,6 +82,7 @@ local function score(live, slots, row, pair, advance)
     for i=1,#live.playing_cards do G.playing_cards[i]=true end
     local result = DV.SIM.run()
     if advance then
+        state.hands = DV.SIM.deep_copy(state.hands)
         local name=DV.SIM.env.scoring_name
         state.current_round.hands_left=state.current_round.hands_left-1
         state.current_round.hands_played=(state.current_round.hands_played or 0)+1

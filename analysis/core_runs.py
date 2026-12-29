@@ -37,6 +37,7 @@ def run(case):
         script = root / "case.lua"
         script.write_text(header+"\n"+(HERE/"core_case.lua").read_text("utf8"),encoding="utf8")
         proc = subprocess.run([sys.executable,"-u",str(HERE/"seed_worker.py"),folder,str(script)],
+                              creationflags=subprocess.CREATE_NO_WINDOW,
                               cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=600)
         output=proc.stdout.decode("utf8","replace")
         if args.trace:

@@ -251,6 +251,7 @@ end
 
 function eval.danger(p)
     return p.boss=="bl_final_vessel" or p.boss=="bl_final_leaf"
+        or (p.boss=="bl_final_acorn" and (p.owned.j_blackboard or p.owned.j_card_sharp or p.owned.j_baseball))
         or (p.boss=="bl_plant" and (p.owned.j_baron or p.owned.j_photograph or p.owned.j_sock_and_buskin))
         or (p.boss=="bl_eye" and (p.owned.j_card_sharp or p.level>=5))
         or (p.boss=="bl_needle" and not p.owned.j_burglar)
@@ -259,5 +260,19 @@ function eval.danger(p)
         or (p.boss=="bl_mark" and (p.owned.j_photograph or p.owned.j_smiley))
         or (p.boss=="bl_water" and (p.hand=="Straight" or p.owned.j_banner))
         or p.boss=="bl_wall"
+end
+
+-- Rerolling a manageable finisher can replace it with Violet Vessel.
+-- Only spend the reserve on Leaf/Acorn when the build depends on their effects.
+function eval.reroll(p)
+    local row=p.owned
+    if row.j_luchador then return false end
+    if p.boss=="bl_final_leaf" then
+        return row.j_photograph or row.j_ancient or row.j_baron or p.enhanced>=10
+    end
+    if p.boss=="bl_final_acorn" then
+        return row.j_blueprint or row.j_brainstorm or row.j_baseball and row.j_card_sharp
+    end
+    return eval.danger(p)
 end
 return eval

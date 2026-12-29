@@ -176,7 +176,7 @@ function market.shop(v,rolls)
     local g,p=v.GAME,profile(v)
     local cash=math.max(0,g.dollars)
     local reserve=math.min(math.max(0,cash),p.reserve)
-    if #v.jokers.cards<2 or not eval.danger(p) or p.owned.j_luchador then reserve=0 end
+    if #v.jokers.cards<2 or not eval.reroll(p) then reserve=0 end
     local best,top=nil,0
     local base=eval.forecast(p,v.jokers.cards)
     local projected=base.now
@@ -264,7 +264,7 @@ function market.shop(v,rolls)
             v_paint_brush=true,v_palette=true,v_directors_cut=true,v_reroll_surplus=true}
         if (key(c)=="v_grabber" or key(c)=="v_nacho_tong") and p.turns>1 and cash>=15 then
             offer({kind="voucher",card=c},15)
-        elseif key(c)=="v_directors_cut" and eval.danger(p) and cash>=20 then
+        elseif key(c)=="v_directors_cut" and eval.reroll(p) and cash>=20 then
             offer({kind="voucher",card=c},18)
         elseif not p.finish and cash>=15 and (not danger or cash>=25) and (wanted[key(c)] or key(c)=="v_telescope" or key(c)=="v_observatory") then offer({kind="voucher",card=c},6) end
     end
@@ -285,9 +285,9 @@ function market.shop(v,rolls)
         if best.victim then best.reason=key(best.victim).." -> "..best.reason end
         return best
     end
-    local required=p.finish and p.owned.j_flash and 0 or (danger or p.ante>=7) and 5 or 8
+    local required=p.finish and (p.owned.j_flash and 0 or 3) or (danger or p.ante>=7) and 5 or 8
     if g.dollars-g.current_round.reroll_cost>=bank and market.canRoll(g.dollars,g.current_round.reroll_cost,reserve,required)
-        and rolls<math.max(2,math.ceil((g.dollars-reserve)/5)) then
+        and (p.finish and g.current_round.reroll_cost>0 or rolls<math.max(2,math.ceil((g.dollars-reserve)/5))) then
         return {kind="roll",reason="keep purchase budget"}
     end
     return {kind="leave",reason="save interest"}
@@ -296,8 +296,7 @@ end
 function market.blind(v)
     local g,p=v.GAME,profile(v)
     local k=g.blind_on_deck
-    if k=="Boss" and p.reserve==10 and g.dollars>=10 and not p.owned.j_luchador and
-        eval.danger(p) then
+    if k=="Boss" and p.reserve==10 and g.dollars>=10 and eval.reroll(p) then
         return "reroll_boss"
     end
     -- Only take a deferred reward with a developed hand and existing funds.

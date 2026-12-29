@@ -32,4 +32,10 @@ for patch in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
     body=read(rule['target'][:-4])
     assert sum(l.strip()==rule['pattern'] for l in body.splitlines())==1
 lua.execute(mod.replace("modules['src.runtime'].install()", "core=modules"))
+# Optional comparison against an earlier bundled advisor.lua, without launching the game.
+if len(sys.argv) > 2:
+    baseline=Path(sys.argv[2]).read_text(encoding='utf8')
+    lua.execute(baseline.replace("modules['src.runtime'].install()", "baseline=modules"))
+    lua.execute((root/'tests/performance.lua').read_text(encoding='utf8'))
+    lua.execute((root/'tests/fixture.lua').read_text(encoding='utf8'))
 lua.execute((root/'tests/strategy.lua').read_text(encoding='utf8'))

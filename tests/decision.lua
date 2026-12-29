@@ -20,6 +20,17 @@ score("8H 8D 8C KS", "Three of a Kind", 162)
 score("AH 2S 3D 4C 5H", "Straight", 220)
 score("QH KS AD 2D 3S", "High Card", 16)
 score("8H 9H 10H QH KH", "Flush", 328)
+
+-- A caller may change a returned selection without corrupting later scans.
+local sample = cards("8H 8C KD")
+rules.plays(sample, function(move) move.slots[1] = 3 end)
+local count = 0
+rules.plays(sample, function(move)
+    count = count + 1
+    if count == 1 then assert(move.slots[1] == 1) end
+    if count == 4 then assert(move.score == 52 and move.name == "Pair") end
+end)
+assert(count == 7)
 score("AH AH 4D 4S 4C", "Full House", 296)
 score("4S 4H 4D 4C AH", "Four of a Kind", 532)
 score("10H JH QH KH AH", "Straight Flush", 1208)

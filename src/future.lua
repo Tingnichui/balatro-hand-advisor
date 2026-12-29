@@ -4,31 +4,6 @@ local effects=require("src.effects")
 local eval=require("src.evaluate")
 local future={}
 
-local function draws(cards,add)
-    local suits,byRank={},{}
-    for i,c in ipairs(cards) do
-        local s,r=c.base.suit,c.base.id
-        suits[s]=suits[s] or {}
-        suits[s][#suits[s]+1]=i
-        byRank[r]=byRank[r] or i
-    end
-    local function keep(ids)
-        local preserve,drop={},{}
-        for _,i in ipairs(ids) do preserve[i]=true end
-        for i=1,#cards do if not preserve[i] and #drop<5 then drop[#drop+1]=i end end
-        if #drop>0 then add({kind="discard",slots=drop,reason="draw for hand"}) end
-    end
-    for _,s in ipairs({"Hearts","Clubs","Diamonds","Spades"}) do
-        if suits[s] and #suits[s]==4 then keep(suits[s]) end
-    end
-    byRank[1]=byRank[14]
-    for high=14,5,-1 do
-        local ids={}
-        for n=high-4,high do if byRank[n] then ids[#ids+1]=byRank[n] end end
-        if #ids==4 then keep(ids) break end
-    end
-end
-
 -- Cheap shape screening before evaluating the real joker effects.
 local function finish(v,tick)
     local plain,top={},{}
@@ -37,16 +12,20 @@ local function finish(v,tick)
         if not r then return 0 end
         plain[i]=(({[11]="J",[12]="Q",[13]="K",[14]="A"})[r] or r)..c.base.suit:sub(1,1)
     end
-    rules.plays(plain,function(move)
-        local prev=top[move.name]
-        if not prev or move.score>prev.score then top[move.name]=move end
+    rules.scan(plain,function(slots,score,name)
+        local prev=top[name]
+        if not prev or score>prev.score then
+            top[name]={kind="play",slots=slots,score=score,name=name}
+        end
     end)
-    local score=0
-    for _,m in pairs(top) do
+    local score,choice=0,nil
+    for name,m in pairs(top) do
         local result=effects.preview(v,m.slots,nil,tick)
-        score=math.max(score,result.score)
+        if result.score>score or (result.score==score and choice and name<choice.name) then
+            score,choice=result.score,m
+        end
     end
-    return score
+    return score,choice
 end
 
 function future.choose(v,play,alternative,discard,worlds,tick,byName)
@@ -72,7 +51,11 @@ function future.choose(v,play,alternative,discard,worlds,tick,byName)
             for i=math.max(1,#v.hand.cards-4),#v.hand.cards do low[#low+1]=i end
             add({kind="discard",slots=low,reason="draw for hand"})
         end
-        draws(v.hand.cards,add)
+        rules.draws(v.hand.cards,function(slots,name)
+            if name~="Three suited" or profile.route=="Flush" and g.current_round.discards_left>=2 then
+                add({kind="discard",slots=slots,reason="draw for hand"})
+            end
+        end)
     end
     if #options==1 then return play end
     local best,utility=play,-math.huge
@@ -81,9 +64,20 @@ function future.choose(v,play,alternative,discard,worlds,tick,byName)
         for _,w in ipairs(worlds) do
             local next=effects.nextHand(v,move,w.refill)
             local now=next.GAME.chips-g.chips
-            local nextScore=now<need and next.GAME.current_round.hands_left>0 and finish(next,tick) or 0
+            local nextScore,follow=0,nil
+            if now<need and next.GAME.current_round.hands_left>0 then nextScore,follow=finish(next,tick) end
             local total=now+nextScore
             local extra=math.max(0,next.GAME.current_round.hands_left-1)
+            -- Resolve the final play instead of assuming a repeat. Draw from
+            -- the unused tail of the same sample, never from the live deck.
+            if total<need and follow and extra==1 and #next.hand.cards<=9 then
+                local tail={}
+                for i=#move.slots+1,#w.refill do tail[#tail+1]=w.refill[i] end
+                local last=effects.nextHand(next,follow,tail)
+                total=last.GAME.chips-g.chips
+                if total<need and #last.hand.cards>0 then total=total+finish(last,tick) end
+                extra=0
+            end
             local repeatable=math.min(nextScore,play.score,profile.power)
             if g.blind.name=="The Eye" and not g.blind.disabled then
                 repeatable=math.min(repeatable,profile.second)

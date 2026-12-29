@@ -242,7 +242,7 @@ function game.new()
                 cards[i]=code=="?" and book.templates[deal.hand[i]] or live.hand.cards[i]
             end
             local world={hand={cards=cards},refill={}}
-            for i=1,math.min(previous.deckCount,5,#deal.deck) do world.refill[i]=book.templates[deal.deck[i]] end
+            for i=1,math.min(previous.deckCount,10,#deal.deck) do world.refill[i]=book.templates[deal.deck[i]] end
             if acorn then
                 -- Permute the row observed before the blind, never the actual hidden row.
                 local row={}

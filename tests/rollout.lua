@@ -2,6 +2,27 @@ local rules = require("src.rules")
 local game = require("src.game")
 local rollout = require("src.rollout")
 
+-- Draw plans are alternatives, not mutually exclusive. Never inspect a back.
+local function draws(hand)
+    local plans={}
+    rules.draws(hand,function(slots,name) plans[table.concat(slots,",")]=name end)
+    return plans
+end
+local plans=draws({"$AH","2H","3D","4H","2C","3H","?"})
+assert(plans["3,5,7"]=="Flush")
+assert(plans["5,6,7"]=="Straight")
+assert(plans["1,4,7"]=="Full House")
+local back=setmetatable({facing="back"},{__index=function() error("hidden field") end})
+assert(draws({"8S","9D","JC","QD",back,"3H","5S"})["5,6,7"]=="Straight")
+local promoted=assert(game.evaluate({hand={"8S","9D","JC","QD","2H","2D","6H","4C"},
+    unknown={"10C","3S","5D","7D","AS","8D","4H"},deckCount=7,hands=2,
+    discards=2,need=260},8)).decision
+local keptRun=false
+for _,m in ipairs(promoted.options) do
+    if m.kind=="discard" and table.concat(m.slots,",")=="5,6,7,8" then keptRun=true end
+end
+assert(keptRun and not promoted.expanded)
+
 local function run(view)
     return assert(game.evaluate(view, 12)).decision
 end
