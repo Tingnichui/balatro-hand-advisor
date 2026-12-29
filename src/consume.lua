@@ -49,9 +49,16 @@ local function benefit(k,c,p,counts)
     local rank,worth=c.base.id,eval.card(c,p)
     if suits[k] then
         if c.base.suit==suits[k] then return 0 end
+        if p.owned.j_blackboard then
+            if k=="c_sun" or k=="c_star" then return 0 end
+            if c.base.suit=="Hearts" or c.base.suit=="Diamonds" then return 5+rank/15 end
+        end
         return (counts[suits[k]] or 0)-1+(p.hand=="Flush" and 1 or 0)+rank/15
     end
-    if k=="c_hanged_man" then return 2.2-worth-(counts[rank]>1 and 2 or 0) end
+    if k=="c_hanged_man" then
+        local red=c.base.suit=="Hearts" or c.base.suit=="Diamonds"
+        return 2.2-worth-(counts[rank]>1 and 2 or 0)+(red and p.owned.j_blackboard and 3 or 0)
+    end
     if k=="c_cryptid" then return worth*2+(p.owned.j_hologram and 5 or -5) end
     if k=="c_strength" then
         local nextRank=rank==14 and 2 or rank+1
@@ -66,6 +73,7 @@ local function benefit(k,c,p,counts)
     if k=="c_tower" then return p.owned.j_stone and 5-worth or 0 end
     if k=="c_chariot" or k=="c_devil" then
         return 4+14/rank+(rank==13 and p.owned.j_baron and 8 or 0)
+            +(k=="c_chariot" and c.seal=="Red" and 10 or 0)
     end
     if k=="c_justice" and worth>5 then return 0 end
     if k=="c_justice" and rank>=11 and rank<=13 and p.owned.j_photograph then return worth+6 end

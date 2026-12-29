@@ -15,6 +15,7 @@ local function improves(a,b,need)
     if a.hits and a.hits~=b.hits then return a.hits>b.hits end
     if (a.lo>=need) ~= (b.lo>=need) then return a.lo>=need end
     if a.lo>=need and a.cash~=b.cash then return a.cash>b.cash end
+    if a.lo>=need and a.growth and b.growth and a.growth~=b.growth then return a.growth>b.growth end
     if a.score~=b.score then return a.score>b.score end
     if a.hi~=b.hi then return a.hi>b.hi end
     if a.cash~=b.cash then return a.cash>b.cash end
@@ -119,12 +120,19 @@ function tactics.choose(live, tick, worlds, sample)
     local cycle=not worlds and round.discards_left==0 and round.hands_left>1
         and not state.blind.boss and #live.deck.cards>=5
     local grow,avoidFace,farm
+    local growth={}
     local protectDrops,summit=false,false
     for _,joker in ipairs(row) do
         if joker.facing~="back" and not joker.debuff then
             local k=joker.config.center.key
             if k=="j_banner" or k=="j_green_joker" then protectDrops=true end
             if k=="j_mystic_summit" then summit=true end
+            if not worlds and state.round_resets.ante<8 then
+                if k=="j_trousers" then growth["Two Pair"],growth["Full House"]=2,2 end
+                if k=="j_supernova" then growth.Pair=1 end
+                if k=="j_runner" then growth.Straight=2 end
+                if k=="j_square" then growth.four=1 end
+            end
         end
     end
     if not worlds and not state.blind.boss and round.hands_left>=3 and (state.round_resets.ante or 8)<7 then
@@ -144,6 +152,9 @@ function tactics.choose(live, tick, worlds, sample)
                 if not found then return end
             end
             local r = evaluate(slots)
+            if r.lo>=need and r.name then
+                r.growth=(growth[r.name] or 0)+(#slots==4 and growth.four or 0)
+            end
             -- With no discards, use spare play slots to refresh low cards for free.
             if cycle and r.score*round.hands_left<need then
                 r.refresh=0

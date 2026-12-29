@@ -95,6 +95,11 @@ assert(#next.deck.cards==0 and #G.deck.cards==2 and #next.hand.cards==8)
 next=effects.nextHand(G,{kind="discard",slots={1}},{hand[5]})
 assert(next.jokers.cards[1].ability.mult==2 and green.ability.mult==3)
 assert(next.GAME.current_round.discards_left==1 and g.current_round.discards_left==2)
+local ramen=joker("j_ramen",0)
+ramen.ability.x_mult,ramen.ability.extra=2,0.01
+G.jokers.cards={ramen}
+local after=effects.nextHand(G,{kind="discard",slots={1,2}},{hand[5],hand[6]})
+assert(math.abs(after.jokers.cards[1].ability.x_mult-1.98)<1e-8 and ramen.ability.x_mult==2)
 G.jokers.cards={}
 blind.disabled=true
 local evaluation=core["src.evaluate"]
@@ -127,6 +132,16 @@ local function tarot(k)
     return {config={center={key=k}},ability={set="Tarot"},can_use_consumeable=function() return true end}
 end
 local profile=evaluation.profile(G)
+do
+    local board=setmetatable({owned={j_blackboard=true}},{__index=profile})
+    assert(not consume.plan(G,tarot("c_sun"),board,true))
+    local moon=assert(consume.plan(G,tarot("c_moon"),board,true))
+    assert(#moon.slots==3)
+    for _,i in ipairs(moon.slots) do
+        local suit=hand[i].base.suit
+        assert(suit=="Hearts" or suit=="Diamonds")
+    end
+end
 local death=assert(consume.plan(G,tarot("c_death"),profile,true))
 assert(death.slots[2]==8 and death.slots[1]~=8)
 local drop=assert(consume.plan(G,tarot("c_hanged_man"),profile,true))
@@ -160,6 +175,16 @@ do
     assert(last.now==last.later)
     -- Photograph doubles during card scoring, before ordinary joker mult.
     local function power(row) return evaluation.roster(row,p,"Pair",17) end
+    local baseball=joker("j_baseball",0)
+    baseball.config.center.rarity=3
+    local uncommon=joker("j_cloud_9",0)
+    uncommon.config.center.rarity=2
+    assert(power({baseball})==power({}))
+    assert(power({baseball,uncommon})==1.5*power({uncommon}))
+    local mime,baron=joker("j_mime",0),joker("j_baron",0)
+    local kings=setmetatable({kings=6},{__index=p})
+    assert(evaluation.forecast(kings,{mime,baron}).now>evaluation.forecast(kings,{baron}).now)
+    assert(evaluation.forecast(p,{photo,chad}).now>evaluation.forecast(p,{photo}).now)
     assert(math.abs((power({photo,j})-power({photo}))-(power({j})-power({})))<0.001)
     local hidden=setmetatable({facing="back"},{__index=function() error("private joker") end})
     assert(power({hidden})==power({}))

@@ -94,6 +94,7 @@ function future.choose(v,play,alternative,discard,worlds,tick,byName)
         local value=sum/#worlds
         if move.kind=="discard" then
             value=value-(profile.owned.j_green_joker and 0.19 or 0.035)
+            if profile.owned.j_ramen and hands>1 then value=value-0.02*#move.slots end
             if g.current_round.discards_left>=hands and play.score*hands<need then value=value+0.12 end
         elseif move~=play and move.score<play.score*0.65 then
             value=value-0.20

@@ -20,7 +20,7 @@ function market.afterSale(g,old)
 end
 
 local growth = {j_green_joker=true,j_ride_the_bus=true,j_hologram=true,j_constellation=true,
-    j_supernova=true,j_square=true,j_trousers=true,j_runner=true,j_castle=true}
+    j_supernova=true,j_square=true,j_trousers=true,j_runner=true,j_castle=true,j_flash=true}
 local multiplier = {j_cavendish=true,j_card_sharp=true,j_blackboard=true,j_ramen=true,
     j_acrobat=true,j_drivers_license=true,j_baron=true,j_throwback=true}
 local support = {j_blueprint=true,j_brainstorm=true,j_mime=true,j_sock_and_buskin=true,
@@ -36,6 +36,7 @@ local function value(c,p)
     if c.base and c.base.id and p.owned.j_baron and c.base.id==13 then bonus=bonus+5 end
     if a.set~="Joker" then
         if k=="c_black_hole" then return 12 end
+        if p.owned.j_blackboard and (k=="c_moon" or k=="c_world") then return 8 end
         if k=="c_hermit" then return 6 end
         if (k=="c_justice" or k=="c_chariot") and p.beforeBoss and (eval.danger(p) or p.ante>=6) then
             return 9
@@ -45,12 +46,14 @@ local function value(c,p)
             for _,j in pairs(p.owned) do payout=payout+(j.sell_cost or 0) end
             return payout>=(c.cost or 0)+2 and 6 or 0
         end
-        if k=="c_chariot" and p.owned.j_mime then return 7 end
+        if k=="c_chariot" and (p.owned.j_mime or p.owned.j_baron) then return 9 end
         if k=="c_hanged_man" or k=="c_death" then return 4 end
         if c.seal=="Red" or c.seal=="Blue" then bonus=bonus+4 end
         return bonus+(a.set=="Enhanced" and 3 or 1)
     end
+    if p.finish and income[k] and not c.edition then return 0 end
     if k=="j_business" and p.ante>1 then return 1 end
+    if k=="j_flash" then bonus=bonus+math.min(12,(a.mult or 0)/2)+(p.ante<=4 and 7 or 0) end
     if (k=="j_diet_cola" or k=="j_obelisk") and not c.edition then return 0 end
     if p.ante==1 then
         -- First shops must provide points even before a growth joker matures.
@@ -72,6 +75,7 @@ local function value(c,p)
     if k=="j_ancient" and p.level>=3 then bonus=bonus+4 end
     if k=="j_green_joker" or k=="j_blackboard" or k=="j_burglar" then bonus=bonus+6 end
     if k=="j_card_sharp" and p.played>4 then bonus=bonus+2 end
+    if k=="j_luchador" and p.boss=="bl_final_vessel" then return 45 end
     if k=="j_luchador" and p.beforeBoss and eval.danger(p) then return 25 end
     if k=="j_abstract" and p.ante<4 then bonus=bonus+2 end
     if k=="j_cloud_9" or k=="j_rebate" then bonus=bonus+(p.ante<=4 and 4 or 0) end
@@ -172,7 +176,7 @@ function market.shop(v,rolls)
     local g,p=v.GAME,profile(v)
     local cash=math.max(0,g.dollars)
     local reserve=math.min(math.max(0,cash),p.reserve)
-    if #v.jokers.cards<2 or not eval.danger(p) then reserve=0 end
+    if #v.jokers.cards<2 or not eval.danger(p) or p.owned.j_luchador then reserve=0 end
     local best,top=nil,0
     local base=eval.forecast(p,v.jokers.cards)
     local projected=base.now
@@ -189,7 +193,7 @@ function market.shop(v,rolls)
     local function offer(plan,rank)
         local cost=plan.card.cost
         local before=plan.victim and g.dollars+plan.victim.sell_cost or g.dollars
-        local interest=eval.cash(g,before)-eval.cash(g,before-cost)-cost
+        local interest=p.finish and 0 or eval.cash(g,before)-eval.cash(g,before-cost)-cost
         rank=rank-interest-cost/4
         if before-cost<bank and key(plan.card)~="c_hermit" and key(plan.card)~="c_temperance" then
             rank=rank-(plan.kind=="pack" and 9 or 6)
@@ -212,7 +216,12 @@ function market.shop(v,rolls)
         local ratio=candidate.now/base.now
         local weight=danger and 0.15 or (behind and 0.6 or 0.4)
         local gain=(1-weight)*math.log(ratio)+weight*math.log(candidate.later/base.later)
-        delta=delta+gain*((danger or p.ante>=4) and 24 or 12)
+        if p.finish and k~="j_luchador" then
+            -- No later shop to realize the value of income or growth.
+            delta=delta*0.35+gain*40
+        else
+            delta=delta+gain*((danger or p.ante>=4) and 24 or 12)
+        end
         if victim and ratio<0.9 and candidate.now<p.target*1.2
             and k~="j_blueprint" and k~="j_brainstorm" and k~="j_luchador" then return -100 end
         local left=(victim and market.afterSale(g,victim) or cash)-c.cost-reserve
@@ -257,16 +266,16 @@ function market.shop(v,rolls)
             offer({kind="voucher",card=c},15)
         elseif key(c)=="v_directors_cut" and eval.danger(p) and cash>=20 then
             offer({kind="voucher",card=c},18)
-        elseif cash>=15 and (not danger or cash>=25) and (wanted[key(c)] or key(c)=="v_telescope" or key(c)=="v_observatory") then offer({kind="voucher",card=c},6) end
+        elseif not p.finish and cash>=15 and (not danger or cash>=25) and (wanted[key(c)] or key(c)=="v_telescope" or key(c)=="v_observatory") then offer({kind="voucher",card=c},6) end
     end
     for _,c in ipairs(v.shop_booster and v.shop_booster.cards or {}) do
         local kind=c.ability.name
         if kind:find("Buffoon") and #v.jokers.cards<v.jokers.config.card_limit then
             offer({kind="pack",card=c},empty and 14 or danger and 11 or 6)
         elseif kind:find("Standard") and (p.owned.j_hologram or p.owned.j_red_card) then
-            offer({kind="pack",card=c},8)
+            offer({kind="pack",card=c},p.owned.j_hologram and 13 or 8)
         elseif kind:find("Celestial") and (danger or cash>=8 or p.owned.j_constellation) then
-            offer({kind="pack",card=c},p.owned.j_constellation and 9 or 5)
+            offer({kind="pack",card=c},p.owned.j_constellation and 13 or 5)
         elseif cash>=12 and (kind:find("Arcana") or kind:find("Spectral")) then
             offer({kind="pack",card=c},4)
         end
@@ -276,7 +285,7 @@ function market.shop(v,rolls)
         if best.victim then best.reason=key(best.victim).." -> "..best.reason end
         return best
     end
-    local required=(danger or p.ante>=7) and 5 or 8
+    local required=p.finish and p.owned.j_flash and 0 or (danger or p.ante>=7) and 5 or 8
     if g.dollars-g.current_round.reroll_cost>=bank and market.canRoll(g.dollars,g.current_round.reroll_cost,reserve,required)
         and rolls<math.max(2,math.ceil((g.dollars-reserve)/5)) then
         return {kind="roll",reason="keep purchase budget"}
@@ -287,7 +296,7 @@ end
 function market.blind(v)
     local g,p=v.GAME,profile(v)
     local k=g.blind_on_deck
-    if k=="Boss" and p.reserve==10 and g.dollars>=10 and
+    if k=="Boss" and p.reserve==10 and g.dollars>=10 and not p.owned.j_luchador and
         eval.danger(p) then
         return "reroll_boss"
     end

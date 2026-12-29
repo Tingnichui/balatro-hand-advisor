@@ -96,6 +96,8 @@ function effects.nextHand(live,move,draw)
             next.ability=copy(j.ability)
             if j.config.center.key=="j_green_joker" and not j.debuff then
                 next.ability.mult=math.max(0,j.ability.mult-j.ability.extra.discard_sub)
+            elseif j.config.center.key=="j_ramen" and not j.debuff then
+                next.ability.x_mult=math.max(1,j.ability.x_mult-#move.slots*j.ability.extra)
             end
             state.jokers.cards[i]=next
         end

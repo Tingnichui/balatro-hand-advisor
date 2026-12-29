@@ -3,12 +3,13 @@ local eval={}
 local function key(c) return c.config.center.key end
 function eval.profile(v)
     local p={owned={},level=0,played=-1,ante=v.GAME.round_resets.ante,
-        kings=0,enhanced=0,faces=0,suits={},counts={}}
+        kings=0,enhanced=0,faces=0,steel=0,suits={},counts={}}
     -- Deck composition is counted only between blinds.
     if v.STATE==v.STATES.SHOP or v.STATE==v.STATES.BLIND_SELECT then
         for _,c in ipairs(v.playing_cards) do
             local rank,suit=c.base.id,c.base.suit
             if rank==13 then p.kings=p.kings+1 end
+            if c.ability.effect=="Steel Card" then p.steel=p.steel+1 end
             if rank>=11 and rank<=13 then p.faces=p.faces+1 end
             if c.config.center.key~="c_base" then p.enhanced=p.enhanced+1 end
             p.suits[suit]=(p.suits[suit] or 0)+1
@@ -35,6 +36,7 @@ function eval.profile(v)
     local big=states.Small=="Defeated" or states.Small=="Skipped"
     local scale=beforeBoss and (boss and boss.mult or 2) or (big and 1.5 or 1)
     p.beforeBoss=beforeBoss
+    p.finish=p.ante>=8 and beforeBoss
     p.target=get_blind_amount and get_blind_amount(p.ante)*scale or (v.GAME.blind and v.GAME.blind.chips or 0)
     p.normalTurns=resets.hands or 4
     p.turns=beforeBoss and p.boss=="bl_needle" and 1 or p.normalTurns
@@ -114,6 +116,8 @@ function eval.card(c,p)
     if c.seal then value=value+(c.seal=="Blue" and 7 or 4) end
     if c.ability.set=="Enhanced" then value=value+3 end
     if id==13 and p.owned.j_baron then value=value+7 end
+    if p.owned.j_blackboard and (c.base.suit=="Spades" or c.base.suit=="Clubs") then value=value+2 end
+    if c.ability.effect=="Steel Card" and c.seal=="Red" then value=value+5 end
     if c.ability.effect=="Steel Card" and p.owned.j_mime then value=value+5 end
     if p.owned.j_ride_the_bus and id>=11 and id<=13 then value=value-3 end
     if p.owned.j_fibonacci and (id==2 or id==3 or id==5 or id==8 or id==14) then value=value+4 end
@@ -143,6 +147,9 @@ function eval.synergy(row)
     local bonus=add*mult+mult*x
     if pair(owned,"j_blueprint","j_brainstorm") then bonus=bonus+3 end
     if pair(owned,"j_photograph","j_hanging_chad") then bonus=bonus+16 end
+    if pair(owned,"j_photograph","j_sock_and_buskin") then bonus=bonus+7 end
+    if pair(owned,"j_hanging_chad","j_ancient") then bonus=bonus+6 end
+    if pair(owned,"j_flash","j_chaos") then bonus=bonus+5 end
     if pair(owned,"j_mime","j_baron") then bonus=bonus+7 end
     if pair(owned,"j_constellation","j_astronomer") then bonus=bonus+4 end
     if pair(owned,"j_hologram","j_marble") then bonus=bonus+6 end
@@ -165,7 +172,9 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
     end
     horizon=horizon or 0
     local short=name=="Pair" or name=="High Card" or name=="Three of a Kind"
-    local cardMult,added=1,0
+    owned=owned or {}
+    local repeats=owned.j_mime and 2 or 1
+    local cardMult,added=1.5^((p.steel or 0)*repeats/7),0
     local boss=p.beforeBoss and p.boss
     local uncommons,burglar=0,false
     for _,j in ipairs(row) do
@@ -199,13 +208,19 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
         elseif k=="j_fortune_teller" then plus=p.tarots
         elseif k=="j_swashbuckler" then plus=10
         elseif k=="j_popcorn" then plus=math.max(0,(a.mult or 0)-4*math.floor(horizon/3))
-        elseif k=="j_blackboard" then factor=2
+        elseif k=="j_blackboard" then
+            local black=(p.suits.Spades or 0)+(p.suits.Clubs or 0)
+            factor=2+math.min(0.8,math.max(0,black-p.deckSize/2)*0.08)
         elseif k=="j_card_sharp" then
             factor=(p.beforeBoss and (p.boss=="bl_eye" or p.turns==1 and not burglar)) and 1 or 2
         elseif k=="j_acrobat" then factor=p.turns==1 and not burglar and 3 or 1.45
         elseif k=="j_photograph" then
-            if boss~="bl_plant" then cardMult=cardMult*(owned and owned.j_hanging_chad and 5 or 1.65) end
-        elseif k=="j_ancient" then cardMult=cardMult*(short and 1.6 or 2.2)
+            if boss~="bl_plant" then
+                local triggers=1+(owned.j_hanging_chad and 2 or 0)+(owned.j_sock_and_buskin and 1 or 0)
+                cardMult=cardMult*(1+0.65*(2^triggers-1))
+            end
+        elseif k=="j_ancient" then
+            cardMult=cardMult*(short and 1.6 or 2.2)*(owned.j_hanging_chad and 1.5 or 1)
         elseif k=="j_cavendish" then factor=3
         elseif k=="j_throwback" then factor=1+0.25*p.skips
         elseif k=="j_drunkard" then factor=1.05
@@ -213,8 +228,9 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
         elseif k=="j_trousers" then plus=(a.mult or 0)+(name=="Two Pair" and 2 or 0)+horizon*0.8
         elseif k=="j_hologram" then factor=factor+horizon*0.09
         elseif k=="j_constellation" then factor=factor+horizon*0.06
-        elseif k=="j_baseball" then factor=1.5^math.max(0,uncommons-1)
-        elseif k=="j_baron" then cardMult=cardMult*(boss=="bl_plant" and 1 or 1.5^(p.kings/6))
+        elseif k=="j_flash" then plus=(a.mult or 0)+horizon
+        elseif k=="j_baseball" then factor=1.5^uncommons
+        elseif k=="j_baron" then cardMult=cardMult*(boss=="bl_plant" and 1 or 1.5^(repeats*p.kings/6))
         elseif k=="j_drivers_license" then factor=p.enhanced>=16 and 3 or 1
         else
             local rate=frequency[a.type] or 0.5
