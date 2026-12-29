@@ -94,7 +94,8 @@ function tactics.choose(live, tick, worlds, sample)
     local round, need = state.current_round,state.blind.chips-state.chips
     local blind=not state.blind.disabled and state.blind.name
     local serpent=blind=="The Serpent"
-    if #cards>(serpent and 16 or 12) or need<=0 or round.hands_left<1 then return nil,"outside search" end
+    -- Turtle Bean can temporarily add five cards outside The Serpent, too.
+    if #cards>16 or need<=0 or round.hands_left<1 then return nil,"outside search" end
     for _,j in ipairs(row) do if not worlds and j.facing=="back" then return nil,"hidden jokers" end end
     local forced, hidden = {}, {}
     for i,c in ipairs(cards) do
@@ -200,14 +201,19 @@ function tactics.choose(live, tick, worlds, sample)
             end
         end
     end
+    local lock
     if blind=="The Mouth" and not state.blind.only_hand and best.lo<need then
-        for _,name in ipairs({"High Card","Pair","Two Pair"}) do
+        -- First play fixes the only scoring hand. Discount hard-to-repeat lines.
+        local projected=0
+        for _,name in ipairs({"Pair","High Card","Two Pair"}) do
             local candidate=byName[name]
-            if candidate and candidate.lo*round.hands_left>=need*1.08 then
-                if candidate~=best then second,best=best,candidate end
-                break
+            local repeatRate=name=="High Card" and 1 or name=="Pair" and 0.9 or 0.6
+            local total=candidate and candidate.lo*(1+(round.hands_left-1)*repeatRate) or 0
+            if total>=need and total>projected then
+                projected,lock=total,candidate
             end
         end
+        if lock and lock~=best then second,best=best,lock end
     end
     -- Ordering only matters if the score or retained income actually improves.
     for _,area in ipairs({"jokers","hand"}) do
@@ -232,6 +238,10 @@ function tactics.choose(live, tick, worlds, sample)
             end
         end
         if action then return action end
+    end
+    if lock then
+        lock.alternative,lock.reason=second,"repeatable hand"
+        return lock
     end
     -- Activate Mystic Summit without breaking the scoring hand.
     if summit and not protectDrops and not next(forced) and best.hi<need

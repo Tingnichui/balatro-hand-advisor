@@ -122,9 +122,13 @@ local function submit(v,p,a)
         local e=a.button or {config={ref_table=card}}
         if kind=="sell" then p.purchase,p.cost=a.card,a.card.cost end
         if a.slots then
+            if kind=="use" then p.targets={} end
             for _,i in ipairs(a.slots) do
                 local c=v.hand.cards[i]
-                if not c.highlighted then v.hand:add_to_highlighted(c,true) end
+                if not c.highlighted then
+                    v.hand:add_to_highlighted(c,true)
+                    if p.targets then p.targets[c]=true end
+                end
             end
             if #v.hand.highlighted~=#a.slots then v.hand:unhighlight_all() error("selection changed") end
         end
@@ -212,6 +216,16 @@ local function update(v,p,dt)
     local ctrl=v.CONTROLLER or {}
     if not v.STATE_COMPLETE or v.SETTINGS.paused or v.OVERLAY_MENU or ctrl.locked
         or (ctrl.dragging and ctrl.dragging.target) or (v.GAME.STOP_USE or 0)>0 or p.time<p.ready then return end
+    -- Aura can leave our own target highlighted in a multi-pick pack.
+    if p.on and p.targets then
+        for i=#v.hand.highlighted,1,-1 do
+            local card=v.hand.highlighted[i]
+            if p.targets[card] and not card.ability.forced_selection then
+                v.hand:remove_from_highlighted(card,true)
+            end
+        end
+        p.targets=nil
+    end
     if view then
         if v.GAME.blind.block_play then return end
         if not p.plan and not p.reason then
@@ -244,6 +258,7 @@ end
 function runtime.install()
     local p={visible=true,on=false,time=0,count=0,clears=0,rolls=0,orders=0,ready=0,observer=game.new()}
     function p.stop(reason)
+        p.targets=nil
         p.on,p.check,p.purchase,p.job,p.plan=false,nil,nil,nil,nil
         p.reason=reason
         pcall(log,p,"stop",reason)

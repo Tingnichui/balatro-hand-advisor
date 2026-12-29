@@ -16,15 +16,16 @@ def summarize(report):
         status = row.get("status", "missing")
         # The first runner did not persist the terminal game state. A won flag
         # alone isn't valid evidence of a clear under current acceptance rules.
-        if status == "won" and row.get("state") != 8:
+        if (status == "won" and row.get("state") != 8) or (status == "ended" and row.get("state") not in (4,None)):
             status = "unverified"
         counts[status] += 1
         counts["checked"] += row.get("checked", 0)
         counts["errors"] += row.get("mismatches", 0)
-        if not row.get("passed") or row.get("deck") != "Red Deck" or row.get("stake") != 1:
+        if (not row.get("passed") or row.get("deck") != "Red Deck" or row.get("stake") != 1
+                or row.get("checked",0)<=0 or "mismatches" not in row or "state" not in row):
             counts["invalid"] += 1
     n = len(seeds)
-    passed = (n == 20 and counts["won"] >= 10 and counts["won"] + counts["ended"] == n
+    passed = (n in (20,100) and counts["won"]*2 >= n and counts["won"] + counts["ended"] == n
               and not counts["invalid"] and not counts["errors"])
     return counts, passed
 

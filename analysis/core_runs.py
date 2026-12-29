@@ -13,6 +13,8 @@ import sys
 import tempfile
 import uuid
 
+from summarize import summarize
+
 HERE = Path(__file__).resolve().parent
 RUNTIME = "love lua51 mpg123 msvcp120 msvcr120 OpenAL32 SDL2".split()
 
@@ -31,11 +33,16 @@ def run(case):
         header = "SAVE_ID,GAME_PATH,MOD_PATH,SEED,LIMIT=" + ",".join(
             lua_string(s) for s in [identity,args.game,mod,seed]) + "," + str(args.rounds)
         header += "\nFAST="+("true" if args.fast else "false")
+        header += "\nTRACE="+("true" if args.trace else "false")
         script = root / "case.lua"
         script.write_text(header+"\n"+(HERE/"core_case.lua").read_text("utf8"),encoding="utf8")
         proc = subprocess.run([sys.executable,"-u",str(HERE/"seed_worker.py"),folder,str(script)],
                               cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=600)
         output=proc.stdout.decode("utf8","replace")
+        if args.trace:
+            lines=[line for line in output.splitlines()
+                   if line.startswith(("ACTION\t","ROUND\t","POINTS\t","ACK\t","mismatch\t"))]
+            (args.trace/(seed+".tsv")).write_text("\n".join(lines)+"\n",encoding="utf8")
         if not args.report or proc.returncode or "mismatch" in output:
             print(identity,"\n".join(line for line in output.splitlines() if "LONG DT" not in line)[-1200:],flush=True)
         proc.check_returncode()
@@ -58,16 +65,23 @@ def batch(args):
     seeds=args.seeds
     if args.holdout:
         seeds=(HERE/args.holdout).read_text().split()
-        if len(seeds)!=20 or len(set(seeds))!=20 or args.rounds!=24:
-            raise ValueError("Expected twenty distinct full runs")
+        if len(seeds) not in (20,100) or len(set(seeds))!=len(seeds) or args.rounds!=24:
+            raise ValueError("Expected 20 or 100 distinct full runs")
     if not all(re.fullmatch("[A-Z0-9]{1,8}",s) for s in seeds):
         raise ValueError("Invalid seed")
+    if args.trace:
+        if len(set(seeds))!=len(seeds):
+            raise ValueError("Trace requires unique seeds")
+        args.trace.mkdir(parents=True,exist_ok=False)
     rows=[]
     with tempfile.TemporaryDirectory() as folder, concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         # Every worker gets the same frozen build, even if the workspace changes.
         frozen=Path(folder)/"advisor.lua"
         shutil.copyfile(args.mod,frozen)
         digest=hashlib.sha256(frozen.read_bytes()).hexdigest()
+        report=dict(build=digest,fast=args.fast,seeds=seeds,runs=rows)
+        if args.trace:
+            (args.trace/"build.txt").write_text(digest,encoding="ascii")
         args.mod=frozen
         jobs={pool.submit(run,(s,args)):s for s in seeds}
         for job in concurrent.futures.as_completed(jobs):
@@ -78,15 +92,18 @@ def batch(args):
             rows.append(row)
             print(len(rows),row["seed"],row["status"],row.get("cashouts"),row.get("mismatches"),flush=True)
             if args.report:
-                args.report.write_text(json.dumps(dict(build=digest,fast=args.fast,seeds=seeds,runs=rows),
-                                                  indent=2),encoding="utf8")
+                temp=args.report.with_name(args.report.name+"."+digest[:12]+".tmp")
+                temp.write_text(json.dumps(report,indent=2),encoding="utf8")
+                temp.replace(args.report)
     wins=sum(r["status"]=="won" for r in rows)
     valid=all(r["passed"] and (not args.holdout or (r["deck"]=="Red Deck" and r["stake"]==1
               and r["status"] in ("ended","won"))) for r in rows)
     print(f"{wins}/{len(rows)} games won. Checks passed: {valid}")
     if args.holdout:
-        print("Acceptance:", "PASS" if valid and wins>=10 else "FAIL")
-    return valid and (not args.holdout or wins>=10)
+        _,accepted=summarize(report)
+        print("Acceptance:", "PASS" if accepted else "FAIL")
+        return accepted
+    return valid
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
@@ -99,6 +116,7 @@ if __name__=="__main__":
     parser.add_argument("--seeds",nargs="+",default=["CWTQ25FW","BHA20001","BHA37002"])
     parser.add_argument("--jobs",type=int,choices=[1,2],default=1)
     parser.add_argument("--report",type=Path)
+    parser.add_argument("--trace",type=Path,help="New directory for per-seed decision logs")
     parser.add_argument("--holdout",nargs="?",const="holdout7.txt",
                         choices=sorted(p.name for p in HERE.glob("holdout*.txt")))
     args=parser.parse_args()

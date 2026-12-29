@@ -22,11 +22,36 @@ local f=assert(io.open(MOD_PATH,'rb'))
 local mod=f:read("*a");f:close()
 local source,n = mod:gsub("modules%['src.runtime'%]%.install%(%)","_CORE=modules _TESTP=modules['src.runtime'].install()")
 assert(n==1)
+-- Observe requests in the isolated worker only. Never feed trace data into play.
+if TRACE then
+    source,n=source:gsub('log%(p,"request",detail%)','BHA_trace(v,p.count,a,detail) %0')
+    assert(n==1)
+    local entering=true
+    function BHA_trace(v,id,a,detail)
+        local g,k=v.GAME,a.kind
+        local c=a.victim or a.card
+        if k=="blind" then entering=true end
+        if entering and (k=="play" or k=="discard") then
+            local row={}
+            for i,j in ipairs(v.jokers.cards) do
+                row[i]=j.facing=="front" and j.config.center.key or "?"
+            end
+            print("ROUND",id,g.round_resets.ante,g.blind.name,g.blind.chips,g.dollars,
+                g.current_round.hands_left,g.current_round.discards_left,table.concat(row,","))
+            entering=false
+        end
+        local cost=k=="roll" and g.current_round.reroll_cost or
+            ((k=="pack" or k=="buy" or k=="voucher") and c.cost or 0)
+        print("ACTION",id,k,g.dollars,cost,g.chips or 0,c and c.config.center.key or "-",
+            a.name or "-",detail)
+    end
+end
 assert(loadstring(source,"advisor"))()
 local checked,misses=0,0
 local audit=BHA_audit
 function BHA_audit(phase,actual)
     audit(phase,actual)
+    if TRACE and phase=="end" then print("POINTS",actual,G.GAME.last_hand_played or "-") end
     local a=_TESTP.plan
     if phase=="start" then
         _TESTP.bounds=nil
@@ -126,6 +151,12 @@ for i=1,180000 do
     if not _TESTP.on or _TESTP.clears>=LIMIT then break end
 end
 local p=_TESTP
+if TRACE then
+    for line in fs.lines("advisor-core.tsv") do
+        local id=line:match("^(%d+)\tconfirmed\t")
+        if id then print("ACK",id) end
+    end
+end
 table.sort(times)
 print("ADVISOR_MS",times[math.ceil(#times*0.50)]*1000,times[math.ceil(#times*0.95)]*1000,times[#times]*1000)
 -- Victory may precede the last cash-out. Never infer a win from the count.

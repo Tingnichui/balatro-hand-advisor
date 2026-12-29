@@ -30,9 +30,10 @@ function eval.profile(v)
     p.hands=v.GAME.hands
     local resets=v.GAME.round_resets
     local states=resets.blind_states or {}
-    local beforeBoss=states.Big=="Defeated" or states.Big=="Skipped"
+    local beforeBoss=states.Big=="Defeated" or states.Big=="Skipped" or v.GAME.blind_on_deck=="Boss"
     local boss=v.P_BLINDS and v.P_BLINDS[p.boss]
-    local scale=beforeBoss and (boss and boss.mult or 2) or (states.Small=="Defeated" and 1.5 or 1)
+    local big=states.Small=="Defeated" or states.Small=="Skipped"
+    local scale=beforeBoss and (boss and boss.mult or 2) or (big and 1.5 or 1)
     p.beforeBoss=beforeBoss
     p.target=get_blind_amount and get_blind_amount(p.ante)*scale or (v.GAME.blind and v.GAME.blind.chips or 0)
     p.turns=beforeBoss and p.boss=="bl_needle" and 1 or (resets.hands or 4)
@@ -177,8 +178,10 @@ function eval.roster(row,p)
         elseif k=="j_fortune_teller" then plus=p.tarots
         elseif k=="j_swashbuckler" then plus=10
         elseif k=="j_popcorn" then plus=math.max(0,(a.mult or 0)-4)
-        elseif k=="j_blackboard" or k=="j_card_sharp" then factor=2
-        elseif k=="j_acrobat" then factor=1.45
+        elseif k=="j_blackboard" then factor=2
+        elseif k=="j_card_sharp" then
+            factor=(p.beforeBoss and (p.boss=="bl_eye" or p.turns==1 and not burglar)) and 1 or 2
+        elseif k=="j_acrobat" then factor=p.turns==1 and not burglar and 3 or 1.45
         elseif k=="j_photograph" then factor=1.6
         elseif k=="j_ancient" then factor=2.5
         elseif k=="j_cavendish" then factor=3
@@ -209,7 +212,10 @@ function eval.danger(p)
     return p.boss=="bl_final_vessel" or p.boss=="bl_final_leaf"
         or (p.boss=="bl_plant" and (p.owned.j_baron or p.owned.j_photograph or p.owned.j_sock_and_buskin))
         or (p.boss=="bl_eye" and (p.owned.j_card_sharp or p.level>=5))
-        or (p.boss=="bl_needle" and p.owned.j_card_sharp)
+        or (p.boss=="bl_needle" and not p.owned.j_burglar)
+        or (p.boss=="bl_mouth" and p.hand~="Pair" and p.hand~="High Card")
+        or (p.boss=="bl_arm" and p.level>=4)
+        or (p.boss=="bl_mark" and (p.owned.j_photograph or p.owned.j_smiley))
         or (p.boss=="bl_water" and (p.hand=="Straight" or p.owned.j_banner))
         or p.boss=="bl_wall"
 end

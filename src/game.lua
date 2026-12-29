@@ -75,7 +75,11 @@ end
 local function reveal(book, card, name)
     -- Object references only deduplicate sightings, never rank cards or seed draws.
     if book.seen[card] then
-        if book.seen[card] ~= name then book.changed = true end
+        -- Transforming a visible card changes its score, not the unseen pool.
+        if book.seen[card] ~= name then
+            book.transformed=true
+            book.seen[card]=name
+        end
     elseif (book.pool[name] or 0) > 0 then
         book.pool[name] = book.pool[name] - 1
         book.seen[card] = name
@@ -134,7 +138,7 @@ local function snapshot(live, book)
         -- Never subtract the real identities of unseen discards.
         view.unresolved = #view.unknown - view.deckCount - view.hidden
         if book.modified then blocked = "modified_deck" end
-        if book.changed or book.size ~= #live.playing_cards or view.unresolved < 0 then
+        if book.changed or book.transformed or book.size ~= #live.playing_cards or view.unresolved < 0 then
             blocked = "deck_changed"
         end
     else
@@ -210,7 +214,11 @@ function game.new()
         if not observer.current(token) or not book then return nil,"missing public deck" end
         local acorn=previous.blocked=="hidden_joker"
         local rowOnly=acorn and previous.hidden==0
-        if not rowOnly and (book.changed or book.size~=#live.playing_cards) then return nil,"missing public deck" end
+        -- A played glass card was already removed from the unseen pool when
+        -- revealed. A smaller deck does not invalidate that pool on its own.
+        if not rowOnly and (book.changed or book.size<#live.playing_cards or previous.unresolved<0) then
+            return nil,"missing public deck"
+        end
         if acorn and (previous.blind~="Amber Acorn" or #book.row~=#previous.jokers) then
             return nil,"unknown jokers"
         end

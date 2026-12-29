@@ -111,6 +111,29 @@ local function masked(reverse)
 end
 assert(same(masked(false), masked(true)))
 
+-- A visible glass card breaks before The Fish deals a face-down replacement.
+do
+    local fish,cards=fixture()
+    local o=game.new()
+    cards[1].config.center.key="m_glass"
+    o.read(fish)
+    deal(fish,cards)
+    fish.GAME.blind={name="The Fish",boss=true,chips=4000}
+    o.read(fish)
+    cards[2].base.suit="Spades"
+    o.read(fish)
+    table.remove(cards,1)
+    table.remove(fish.deck.cards)
+    fish.hand.cards[1]=hidden()
+    local view,token=o.read(fish)
+    assert(view.hidden==1 and view.unresolved==0)
+    assert(#assert(o.worlds(token,fish,8))==8)
+    cards[#cards+1]=hidden()
+    cards[#cards+1]=hidden()
+    local _,changed=o.read(fish)
+    assert(not o.worlds(changed,fish,8))
+end
+
 local g, row = fixture()
 local read = game.new().read
 read(g)

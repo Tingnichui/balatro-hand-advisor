@@ -151,6 +151,21 @@ local sly,wily=joker("j_sly",0),joker("j_wily",0)
 sly.ability.type,sly.ability.t_chips="Pair",50
 wily.ability.type,wily.ability.t_chips="Three of a Kind",100
 assert(evaluation.roster({sly},p)>evaluation.roster({wily},p))
+do
+    local needle=setmetatable({beforeBoss=true,boss="bl_needle",turns=1},{__index=p})
+    local acrobat=joker("j_acrobat",0)
+    assert(evaluation.danger(needle))
+    assert(evaluation.roster({acrobat},needle)==3*evaluation.roster({},needle))
+    assert(evaluation.roster({joker("j_card_sharp",0)},needle)==evaluation.roster({},needle))
+    local luchador=joker("j_luchador",0)
+    luchador.can_sell_card=function() return true end
+    local old=G.jokers.cards
+    G.jokers.cards={luchador}
+    blind.name,blind.boss,blind.disabled="The Mouth",true,false
+    assert(market.release(G).card==luchador)
+    blind.boss,blind.disabled=nil,true
+    G.jokers.cards=old
+end
 assert(evaluation.planet(p,"Pair")>evaluation.planet(p,"Straight"))
 local sharp=joker("j_card_sharp",0)
 sharp.cost,sharp.ability.set=6,"Joker"

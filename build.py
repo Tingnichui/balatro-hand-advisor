@@ -57,10 +57,10 @@ parts.extend(["modules['src.runtime'].install()", "end", ""])
 files={'advisor.lua':'\n'.join(parts),'upstream-LICENCE':upstream('LICENCE')}
 holdouts=sorted('analysis/'+p.name for p in (root/'analysis').glob('holdout*.txt'))
 for name in ['LICENSE','lovely.toml','NOTICE.md','build.py','docs/ARCHITECTURE.md',
-             'docs/DECISIONS.md','analysis/seed_worker.py','analysis/core_runs.py','analysis/summarize.py',
+             'docs/DECISIONS.md','analysis/seed_worker.py','analysis/core_runs.py','analysis/summarize.py','analysis/replay.py',
              'analysis/core_case.lua',
              'tests/fixture.lua','tests/decision.lua','tests/observer.lua','tests/rollout.lua',
-             'tests/core.py','tests/strategy.lua']+holdouts+['src/'+n+'.lua' for n in sources]:
+             'tests/core.py','tests/strategy.lua','tests/reports.py']+holdouts+['src/'+n+'.lua' for n in sources]:
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 files['README.md']=(root/'README.md').read_text(encoding='utf8')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):

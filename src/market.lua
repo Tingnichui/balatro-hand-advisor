@@ -37,6 +37,9 @@ local function value(c,p)
     if a.set~="Joker" then
         if k=="c_black_hole" then return 12 end
         if k=="c_hermit" then return 6 end
+        if (k=="c_justice" or k=="c_chariot") and p.beforeBoss and (eval.danger(p) or p.ante>=6) then
+            return 9
+        end
         if k=="c_temperance" then
             local payout=0
             for _,j in pairs(p.owned) do payout=payout+(j.sell_cost or 0) end
@@ -120,7 +123,8 @@ function market.release(v)
     local blind=v.GAME.blind
     if not blind.boss or blind.disabled then return end
     local p,weak,rank=profile(v),nil,math.huge
-    if eval.danger(p) and p.owned.j_luchador and p.owned.j_luchador:can_sell_card() then
+    if (eval.danger(p) or blind.name=="The Mouth" or blind.name=="The Eye" or p.ante>=7)
+        and p.owned.j_luchador and p.owned.j_luchador:can_sell_card() then
         return {kind="release",card=p.owned.j_luchador,reason="disable boss"}
     end
     if blind.name~="Verdant Leaf" then return end
@@ -242,7 +246,9 @@ function market.shop(v,rolls)
         local wanted={v_grabber=true,v_nacho_tong=true,v_wasteful=true,v_recyclomancy=true,
             v_blank=false,v_antimatter=true,v_clearance_sale=true,v_liquidation=true,
             v_paint_brush=true,v_palette=true,v_directors_cut=true,v_reroll_surplus=true}
-        if key(c)=="v_directors_cut" and eval.danger(p) and cash>=20 then
+        if (key(c)=="v_grabber" or key(c)=="v_nacho_tong") and p.turns>1 and cash>=15 then
+            offer({kind="voucher",card=c},15)
+        elseif key(c)=="v_directors_cut" and eval.danger(p) and cash>=20 then
             offer({kind="voucher",card=c},18)
         elseif cash>=15 and (not danger or cash>=25) and (wanted[key(c)] or key(c)=="v_telescope" or key(c)=="v_observatory") then offer({kind="voucher",card=c},6) end
     end

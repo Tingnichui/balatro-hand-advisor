@@ -68,6 +68,7 @@ local function benefit(k,c,p,counts)
         return 4+14/rank+(rank==13 and p.owned.j_baron and 8 or 0)
     end
     if k=="c_justice" and worth>5 then return 0 end
+    if k=="c_justice" and rank>=11 and rank<=13 and p.owned.j_photograph then return worth+6 end
     return 1+worth+counts[rank]
 end
 
