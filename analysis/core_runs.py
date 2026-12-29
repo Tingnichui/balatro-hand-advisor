@@ -1,6 +1,9 @@
 """Windows offline regression runner. Use trusted local game and advisor builds only."""
 import argparse
 import os
+import concurrent.futures
+import hashlib
+import json
 
 from pathlib import Path
 import re
@@ -27,31 +30,80 @@ def run(case):
             shutil.copy2(args.game.parent / (lib + ".dll"), root)
         header = "SAVE_ID,GAME_PATH,MOD_PATH,SEED,LIMIT=" + ",".join(
             lua_string(s) for s in [identity,args.game,mod,seed]) + "," + str(args.rounds)
+        header += "\nFAST="+("true" if args.fast else "false")
         script = root / "case.lua"
         script.write_text(header+"\n"+(HERE/"core_case.lua").read_text("utf8"),encoding="utf8")
         proc = subprocess.run([sys.executable,"-u",str(HERE/"seed_worker.py"),folder,str(script)],
                               cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=600)
         output=proc.stdout.decode("utf8","replace")
-        print(identity,output[-1800:],flush=True)
+        if not args.report or proc.returncode or "mismatch" in output:
+            print(identity,"\n".join(line for line in output.splitlines() if "LONG DT" not in line)[-1200:],flush=True)
         proc.check_returncode()
         result=next((line.split("\t") for line in output.splitlines() if line.startswith("RESULT\t")),None)
-        if (not result or result[6] not in ("target","ended","won") or int(result[5])
-                or "JOKERS\t150\t0" not in output or "BOSSES\t28\t0" not in output or not int(result[4])):
-            raise RuntimeError("Incomplete coverage, score mismatch or unexpected stop: "+identity)
+        if not result:
+            raise RuntimeError("No engine result "+identity)
+        run=next(line.split("\t") for line in output.splitlines() if line.startswith("RUN\t"))
+        metrics=next(line.split("\t") for line in output.splitlines() if line.startswith("ADVISOR_MS\t"))
+        passed=("JOKERS\t150\t0" in output and "BOSSES\t28\t0" in output
+                and int(result[4])>0 and not int(result[5]) and result[6] in ("ended","won","target"))
+        if result[6]=="won" and int(result[7])!=8:
+            raise RuntimeError("Win without round evaluation")
+        return dict(seed=seed,identity=identity,deck=run[1],stake=int(run[2]),ante=int(run[3]),
+                    blind=run[4],score=float(run[5]),target=float(run[6]),money=float(run[7]),
+                    cashouts=int(result[2]),actions=int(result[3]),checked=int(result[4]),
+                    mismatches=int(result[5]),status=result[6],state=int(result[7]),passed=passed,
+                    p95=round(float(metrics[2]),3),slowest=round(float(metrics[3]),3))
+
+def batch(args):
+    seeds=args.seeds
+    if args.holdout:
+        seeds=(HERE/args.holdout).read_text().split()
+        if len(seeds)!=20 or len(set(seeds))!=20 or args.rounds!=24:
+            raise ValueError("Expected twenty distinct full runs")
+    if not all(re.fullmatch("[A-Z0-9]{1,8}",s) for s in seeds):
+        raise ValueError("Invalid seed")
+    rows=[]
+    with tempfile.TemporaryDirectory() as folder, concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+        # Every worker gets the same frozen build, even if the workspace changes.
+        frozen=Path(folder)/"advisor.lua"
+        shutil.copyfile(args.mod,frozen)
+        digest=hashlib.sha256(frozen.read_bytes()).hexdigest()
+        args.mod=frozen
+        jobs={pool.submit(run,(s,args)):s for s in seeds}
+        for job in concurrent.futures.as_completed(jobs):
+            try:
+                row=job.result()
+            except Exception as exc:
+                row=dict(seed=jobs[job],status="error",passed=False,detail=str(exc))
+            rows.append(row)
+            print(len(rows),row["seed"],row["status"],row.get("cashouts"),row.get("mismatches"),flush=True)
+            if args.report:
+                args.report.write_text(json.dumps(dict(build=digest,fast=args.fast,seeds=seeds,runs=rows),
+                                                  indent=2),encoding="utf8")
+    wins=sum(r["status"]=="won" for r in rows)
+    valid=all(r["passed"] and (not args.holdout or (r["deck"]=="Red Deck" and r["stake"]==1
+              and r["status"] in ("ended","won"))) for r in rows)
+    print(f"{wins}/{len(rows)} games won. Checks passed: {valid}")
+    if args.holdout:
+        print("Acceptance:", "PASS" if valid and wins>=10 else "FAIL")
+    return valid and (not args.holdout or wins>=10)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
+    parser.add_argument("--fast",action="store_true")
     base=HERE.parent
     parser.add_argument("--mod",type=Path,default=base/"advisor.lua" if (base/"advisor.lua").exists()
                         else base/"dist/core/BalatroHandAdvisor/advisor.lua")
     parser.add_argument("--rounds",type=int,choices=range(1,25),default=24)
     parser.add_argument("--seeds",nargs="+",default=["CWTQ25FW","BHA20001","BHA37002"])
+    parser.add_argument("--jobs",type=int,choices=[1,2],default=1)
+    parser.add_argument("--report",type=Path)
+    parser.add_argument("--holdout",nargs="?",const="holdout7.txt",
+                        choices=sorted(p.name for p in HERE.glob("holdout*.txt")))
     args=parser.parse_args()
     args.game=args.game.resolve(strict=True)
     args.mod=args.mod.resolve(strict=True)
-    print("RESULT columns: seed, cash_outs, actions, checked, mismatches, status, state, max_frame_ms")
-    for seed in args.seeds:
-        if not re.fullmatch("[A-Z0-9]{1,8}",seed):
-            parser.error("Expected 1-8 uppercase seed characters")
-        run((seed,args))
+    if args.report and args.report.exists():
+        parser.error("Choose a new report path")
+    sys.exit(0 if batch(args) else 1)

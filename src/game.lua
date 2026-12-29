@@ -182,7 +182,15 @@ function game.new()
             and not (ctrl.dragging and ctrl.dragging.target)
         local view
         if ready and state == states.BLIND_SELECT and #live.hand.cards == 0 then
-            if not book or book.size~=#live.playing_cards then book = startBlind(live) end
+            -- A blind can flip the joker row and create cards while the old
+            -- selection screen is still visible. Keep the last public row.
+            local visible=true
+            for _,j in ipairs(live.jokers.cards) do
+                if j.facing~="front" then visible=false end
+            end
+            if visible and (not book or book.size~=#live.playing_cards or #book.row~=#live.jokers.cards) then
+                book=startBlind(live)
+            end
         elseif ready and state == states.SELECTING_HAND and #live.hand.cards > 0 then
             view = snapshot(live, book)
         elseif state == states.MENU or state == states.GAME_OVER or state == states.SHOP
@@ -199,10 +207,10 @@ function game.new()
     end
 
     function observer.worlds(token, live, count)
-        if not observer.current(token) or not book or book.changed or book.size~=#live.playing_cards then
-            return nil,"missing public deck"
-        end
+        if not observer.current(token) or not book then return nil,"missing public deck" end
         local acorn=previous.blocked=="hidden_joker"
+        local rowOnly=acorn and previous.hidden==0
+        if not rowOnly and (book.changed or book.size~=#live.playing_cards) then return nil,"missing public deck" end
         if acorn and (previous.blind~="Amber Acorn" or #book.row~=#previous.jokers) then
             return nil,"unknown jokers"
         end
@@ -217,6 +225,7 @@ function game.new()
                 local c=book.templates[id]
                 return c.ability.effect~="Stone Card" and (allFaces or (c.base.id>=11 and c.base.id<=13))
             end)
+        if rowOnly then draw=function() return {deck={}} end end
         if not draw then return nil,why end
         local worlds,seed={},27183
         for n=1,count do
@@ -224,7 +233,8 @@ function game.new()
             for i,code in ipairs(previous.hand) do
                 cards[i]=code=="?" and book.templates[deal.hand[i]] or live.hand.cards[i]
             end
-            local world={hand={cards=cards}}
+            local world={hand={cards=cards},refill={}}
+            for i=1,math.min(previous.deckCount,5,#deal.deck) do world.refill[i]=book.templates[deal.deck[i]] end
             if acorn then
                 -- Permute the row observed before the blind, never the actual hidden row.
                 local row={}

@@ -86,16 +86,27 @@ end
 G.SETTINGS.skip_splash="Yes"
 G.SETTINGS.tutorial_complete=true
 G:start_up()
-G.SETTINGS.GAMESPEED=4
+G.SETTINGS.GAMESPEED=FAST and 12 or 4
 G.SETTINGS.tutorial_complete=true
 G.SETTINGS.tutorial_progress={completed_parts={},forced_shop={}}
 local tick=love.timer.getTime
 local clock=0
 love.timer.getTime=function()return clock end
 local function step()
-    clock=clock+0.03
-    love.update(0.03)
-    if math.floor(clock*33.3333)%40==0 then
+    local dt=FAST and clock>3 and 0.049 or 0.03
+    clock=clock+dt
+    love.update(dt)
+    if FAST and _TESTP.on and _TESTP.job then
+        -- Finish the same pure planning coroutine without simulating idle engine frames.
+        repeat
+            local a,status=_TESTP.job()
+            if status~="pending" then
+                _TESTP.plan,_TESTP.reason,_TESTP.job=a,status,nil
+            end
+        until not _TESTP.job
+    end
+    if not FAST or clock<3 then
+        if math.floor(clock*33.3333)%40~=0 then return end
         love.graphics.origin()
         love.draw()
         love.graphics.flushBatch()
@@ -118,7 +129,11 @@ local p=_TESTP
 table.sort(times)
 print("ADVISOR_MS",times[math.ceil(#times*0.50)]*1000,times[math.ceil(#times*0.95)]*1000,times[#times]*1000)
 -- Victory may precede the last cash-out. Never infer a win from the count.
+print("RUN",G.GAME.selected_back.name,G.GAME.stake,G.GAME.round_resets.ante,G.GAME.blind.name,
+    G.GAME.chips,G.GAME.blind.chips,G.GAME.dollars)
 local status=p.reason or (p.clears>=LIMIT and "target" or "limit")
+if G.STATE==G.STATES.GAME_OVER then status="ended"
+elseif status=="won" and (not G.GAME.won or G.STATE~=G.STATES.ROUND_EVAL) then status="unverified" end
 print("RESULT",SEED,p.clears,p.count,checked,misses,status,G.STATE,math.floor(maxStep*1000))
 love.quit()
 love.timer.sleep(0.3)

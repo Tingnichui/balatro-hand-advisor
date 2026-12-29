@@ -9,8 +9,13 @@ end
 
 -- The simulator already copies card abilities, editions and joker counters.
 DV.SIM.manage_state = function() end
+-- Card:is_face() excludes debuffed faces for Ride the Bus and Photograph.
+local face=DV.SIM.is_face
+DV.SIM.is_face=function(card)
+    return not card.debuff and face(card)
+end
 
-local function score(live, slots, row, pair)
+local function score(live, slots, row, pair, advance)
     local use = {}
     for i, slot in ipairs(slots) do use[slot] = i end
     hookSlots = {pair[1], pair[2]}
@@ -35,6 +40,10 @@ local function score(live, slots, row, pair)
     -- Hook triggers a single discard event, even when two cards leave.
     local jokers = {cards={},config=live.jokers.config}
     for i,j in ipairs(row) do
+        if j.debuff and j.edition then
+            j=copy(j)
+            j.edition=nil
+        end
         if #pair>0 and j.config.center.key=="j_green_joker" and not j.debuff then
             j=copy(j)
             j.ability=copy(j.ability)
@@ -48,7 +57,56 @@ local function score(live, slots, row, pair)
     for i=1,#live.deck.cards do G.deck.cards[i]=true end
     for i=1,#live.playing_cards do G.playing_cards[i]=true end
     local result = DV.SIM.run()
+    if advance then
+        local name=DV.SIM.env.scoring_name
+        state.current_round.hands_left=state.current_round.hands_left-1
+        state.current_round.hands_played=(state.current_round.hands_played or 0)+1
+        state.chips=state.chips+result.score.min
+        state.dollars=state.dollars+result.dollars.min
+        if not state.blind.disabled then
+            if state.blind.name=="The Eye" then state.blind.hands[name]=true end
+            if state.blind.name=="The Mouth" then state.blind.only_hand=state.blind.only_hand or name end
+        end
+        for i,j in ipairs(DV.SIM.env.jokers) do
+            local next=copy(row[i])
+            next.ability=j.ability
+            jokers.cards[i]=next
+        end
+        return {GAME=state,jokers=jokers}
+    end
     return result.score, DV.SIM.env.scoring_name, result.dollars.min
+end
+
+-- Only for fully visible, ordinary refills. Never expose unobserved draws to a choice.
+function effects.nextHand(live,move,draw)
+    local state
+    if move.kind=="play" then
+        local ok,r=pcall(score,live,move.slots,live.jokers.cards,{},true)
+        G=nil
+        if not ok then error(r) end
+        state=r
+    else
+        state={GAME=copy(live.GAME),jokers={cards={},config=live.jokers.config}}
+        local r=copy(live.GAME.current_round)
+        r.discards_left=r.discards_left-1
+        r.discards_used=(r.discards_used or 0)+1
+        state.GAME.current_round=r
+        for i,j in ipairs(live.jokers.cards) do
+            local next=copy(j)
+            next.ability=copy(j.ability)
+            if j.config.center.key=="j_green_joker" and not j.debuff then
+                next.ability.mult=math.max(0,j.ability.mult-j.ability.extra.discard_sub)
+            end
+            state.jokers.cards[i]=next
+        end
+    end
+    local cards=rules.remaining(live.hand.cards,move.slots)
+    local n=math.min(#move.slots,#draw)
+    for i=1,n do cards[#cards+1]=draw[i] end
+    state.hand={cards=cards}
+    state.deck={cards={}}
+    for i=1,#live.deck.cards-n do state.deck.cards[i]=true end
+    return setmetatable(state,{__index=live})
 end
 
 -- Hook discards before scoring. Enumerate pairs without replacement.

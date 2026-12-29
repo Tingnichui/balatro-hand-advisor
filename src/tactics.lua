@@ -1,5 +1,6 @@
 local rules = require("src.rules")
 local effects = require("src.effects")
+local future=require("src.future")
 local tactics = {}
 
 local function swap(list, a, b)
@@ -17,37 +18,83 @@ local function improves(a,b,need)
     if a.score~=b.score then return a.score>b.score end
     if a.hi~=b.hi then return a.hi>b.hi end
     if a.cash~=b.cash then return a.cash>b.cash end
+    if a.refresh and b.refresh and a.refresh~=b.refresh then return a.refresh>b.refresh end
     return #a.slots<#b.slots
 end
 
 local function exchange(cards, best)
-    local keep,slots = {},{}
+    local keep,slots,forced = {},{},{}
     if best.lo>0 and #best.slots==5 and best.name~="High Card" and best.name~="Pair" then
         return
     end
     if best.score>0 and best.name~="High Card" and #best.slots<5 then
         for _,i in ipairs(best.slots) do keep[i]=true end
     end
-    local suits, longest = {}, 0
-    for _,c in ipairs(cards) do
-        local suit = c.base.suit
-        suits[suit]=(suits[suit] or 0)+1
-        longest=math.max(longest,suits[suit])
-    end
+    local suits,ranks,longest={},{},0
     for i,c in ipairs(cards) do
-        if longest==4 and suits[c.base.suit]==4 then keep[i]=true end
-        if not keep[i] and not c.ability.forced_selection and #slots<5 then
-            slots[#slots+1]=i
-        end
+        local s,r=c.base.suit,c.base.id
+        suits[s]=(suits[s] or 0)+1
+        ranks[r]=(ranks[r] or 0)+1
+        longest=math.max(longest,suits[s])
+        if c.ability.forced_selection then forced[#forced+1]=i else slots[#slots+1]=i end
     end
+    local function value(i)
+        local c=cards[i]
+        if c.debuff then return -100 end
+        local s,r=c.base.suit,c.base.id
+        if longest==4 and suits[s]==4 then return 100+r end
+        return r+suits[s]*2+(ranks[r]-1)*13+(keep[i] and 25 or 0)
+            +(c.edition and 12 or 0)+(c.ability.effect=="Steel Card" and 10 or 0)
+    end
+    table.sort(slots,function(a,b)
+        if value(a)==value(b) then return a<b end
+        return value(a)<value(b)
+    end)
+    local count=math.min(5,math.max(1,#cards-math.max(longest, best.name=="High Card" and 3 or #best.slots)))
+    while #slots>math.max(0,count-#forced) do table.remove(slots) end
+    for _,i in ipairs(forced) do slots[#slots+1]=i end
+    table.sort(slots)
     if #slots>0 then return {kind="discard",slots=slots,reason="improve hand",alternative=best} end
 end
 
+-- With little score support, three of a suit or an open straight has more
+-- useful refills than protecting a single low pair. Avoid disabled suits.
+local function openingDraw(cards,discards)
+    local suits,ranks={},{}
+    for i,c in ipairs(cards) do
+        if not c.debuff then
+            local s,r=c.base.suit,c.base.id
+            suits[s]=suits[s] or {}
+            suits[s][#suits[s]+1]=i
+            ranks[r]=ranks[r] or i
+        end
+    end
+    local keep={}
+    for _,s in ipairs({"Clubs","Diamonds","Hearts","Spades"}) do
+        if suits[s] and #suits[s]>#keep then keep=suits[s] end
+    end
+    if #keep<4 then
+        for high=13,5,-1 do
+            if ranks[high] and ranks[high-1] and ranks[high-2] and ranks[high-3] then
+                keep={ranks[high],ranks[high-1],ranks[high-2],ranks[high-3]}
+                break
+            end
+        end
+    end
+    if #keep<4 and (discards<2 or #keep<3) then return end
+    local preserve,drop={},{}
+    for _,i in ipairs(keep) do preserve[i]=true end
+    for i=1,#cards do if not preserve[i] and #drop<5 then drop[#drop+1]=i end end
+    if #drop>0 then return {kind="discard",slots=drop,reason="draw for hand"} end
+end
+
 -- Re-evaluate every step after the game confirms it. Never assume a future draw.
-function tactics.choose(live, tick, worlds)
+function tactics.choose(live, tick, worlds, sample)
     local cards, row, state = live.hand.cards,live.jokers.cards,live.GAME
     local round, need = state.current_round,state.blind.chips-state.chips
-    if #cards>12 or need<=0 or round.hands_left<1 then return nil,"outside search" end
+    local blind=not state.blind.disabled and state.blind.name
+    local serpent=blind=="The Serpent"
+    if #cards>(serpent and 16 or 12) or need<=0 or round.hands_left<1 then return nil,"outside search" end
     for _,j in ipairs(row) do if not worlds and j.facing=="back" then return nil,"hidden jokers" end end
     local forced, hidden = {}, {}
     for i,c in ipairs(cards) do
@@ -67,8 +114,28 @@ function tactics.choose(live, tick, worlds)
         end
         return result
     end
-    local best, second
-    for k=1,math.min(#cards,5) do
+    local best,second,byName=nil,nil,{}
+    local cycle=not worlds and round.discards_left==0 and round.hands_left>1
+        and not state.blind.boss and #live.deck.cards>=5
+    local grow,avoidFace,farm
+    local protectDrops,summit=false,false
+    for _,joker in ipairs(row) do
+        if joker.facing~="back" and not joker.debuff then
+            local k=joker.config.center.key
+            if k=="j_banner" or k=="j_green_joker" then protectDrops=true end
+            if k=="j_mystic_summit" then summit=true end
+        end
+    end
+    if not worlds and not state.blind.boss and round.hands_left>=3 and (state.round_resets.ante or 8)<7 then
+        for _,j in ipairs(row) do
+            local k=j.config.center.key
+            if k=="j_green_joker" or k=="j_supernova" then grow=true end
+            if k=="j_ride_the_bus" then grow,avoidFace=true,true end
+        end
+    end
+    -- The Serpent refills three even after a single card. Bound hand growth.
+    local minimum=serpent and math.min(3,math.max(1,#cards+3-12)) or 1
+    for k=minimum,math.min(#cards,5) do
         rules.each(#cards,k,function(slots)
             for i in pairs(forced) do
                 local found=false
@@ -76,6 +143,18 @@ function tactics.choose(live, tick, worlds)
                 if not found then return end
             end
             local r = evaluate(slots)
+            -- With no discards, use spare play slots to refresh low cards for free.
+            if cycle and r.score*round.hands_left<need then
+                r.refresh=0
+                for _,i in ipairs(slots) do
+                    local c=cards[i]
+                    r.refresh=r.refresh+15-c.base.id-(c.seal and 16 or 0)-(c.edition and 16 or 0)
+                end
+            end
+            if grow and #slots==1 and r.lo>0 and r.hi<need and
+                (not avoidFace or cards[slots[1]].base.id<11 or cards[slots[1]].base.id==14)
+                and (not farm or r.hi<farm.hi) then farm=r end
+            if r.name and improves(r,byName[r.name],need) then byName[r.name]=r end
             if improves(r,best,need) then second,best=best,r
             elseif improves(r,second,need) then second=r end
         end)
@@ -83,6 +162,7 @@ function tactics.choose(live, tick, worlds)
     if not best then return nil,"no legal move" end
     if worlds then
         if best.hits<#worlds and best.score*round.hands_left<need and round.discards_left>0
+            and (not protectDrops or best.score==0 or round.hands_left==1)
             and #live.deck.cards>0 and not next(forced) then
             if #hidden==0 then return exchange(cards,best) or best end
             while #hidden>5 do table.remove(hidden) end
@@ -90,6 +170,44 @@ function tactics.choose(live, tick, worlds)
         end
         best.alternative=second
         return best
+    end
+    if farm and best.lo>=need and not next(forced) then
+        local remaining={}
+        for _,id in ipairs(best.slots) do
+            if id~=farm.slots[1] then remaining[#remaining+1]=id>farm.slots[1] and id-1 or id end
+        end
+        if #remaining==#best.slots then
+            local follow=effects.nextHand(live,farm,{})
+            local insurance=effects.preview(follow,remaining,nil,tick)
+            if insurance and insurance.lo+farm.lo>=need then
+                farm.reason="build growth"
+                farm.alternative=best
+                return farm
+            end
+        end
+    end
+    if best.lo<need and round.hands_left>1 and blind~="The Eye" then
+        for _,j in ipairs(row) do
+            if j.config.center.key=="j_card_sharp" and not j.debuff then
+                for _,name in ipairs({"Pair","High Card"}) do
+                    local line=byName[name]
+                    if line and state.hands[name].played_this_round==0 and line.score>best.score*0.62
+                        and line.score*(1+2.5*(round.hands_left-1))>=need and line~=best then
+                        second,best=best,line
+                        break
+                    end
+                end
+            end
+        end
+    end
+    if blind=="The Mouth" and not state.blind.only_hand and best.lo<need then
+        for _,name in ipairs({"High Card","Pair","Two Pair"}) do
+            local candidate=byName[name]
+            if candidate and candidate.lo*round.hands_left>=need*1.08 then
+                if candidate~=best then second,best=best,candidate end
+                break
+            end
+        end
     end
     -- Ordering only matters if the score or retained income actually improves.
     for _,area in ipairs({"jokers","hand"}) do
@@ -107,7 +225,7 @@ function tactics.choose(live, tick, worlds)
                     table.sort(slots)
                 end
                 local r = assert(effects.preview(probe,slots,order,tick))
-                if improves(r,winning,need) then
+                if not list[i].pinned and not list[j].pinned and improves(r,winning,need) then
                     winning=r
                     action={kind="order",area=area,slots={i,j},score=r.score,reason="improve order"}
                 end
@@ -115,7 +233,64 @@ function tactics.choose(live, tick, worlds)
         end
         if action then return action end
     end
+    -- Activate Mystic Summit without breaking the scoring hand.
+    if summit and not protectDrops and not next(forced) and best.hi<need
+        and round.discards_left>0 and #live.deck.cards>=round.discards_left and blind~="The Hook" then
+        local keep={}
+        for _,i in ipairs(best.slots) do keep[i]=true end
+        local spare={}
+        for i,c in ipairs(cards) do
+            if not keep[i] and not c.seal and not c.edition and c.ability.effect~="Steel Card"
+                and c.ability.effect~="Gold Card" then spare[#spare+1]=i end
+        end
+        local count=serpent and 3 or 1
+        if #spare>=count then
+            table.sort(spare,function(a,b)
+                if cards[a].base.id==cards[b].base.id then return a<b end
+                return cards[a].base.id<cards[b].base.id
+            end)
+            while #spare>count do table.remove(spare) end
+            table.sort(spare)
+            return {kind="discard",slots=spare,reason="Mystic Summit",alternative=best}
+        end
+    end
+    if state.round_resets.ante<=2 and best.hi<need and round.discards_left>0 and not next(forced)
+        and #live.deck.cards>0 and not protectDrops and best.score<math.min(200,need/round.hands_left)
+        and blind~="The Mouth" and blind~="The Eye" then
+        local draw=openingDraw(cards,round.discards_left)
+        if draw then draw.alternative=best return draw end
+    end
+    if not next(forced) and not protectDrops and round.discards_left>=round.hands_left
+        and best.score*round.hands_left<need*0.72 and #live.deck.cards>0 and best.name~="Straight"
+        and best.name~="Flush" then
+        local drop=exchange(cards,best)
+        if drop then return drop end
+    end
+    if sample and not next(forced) and best.lo<need and best.score*round.hands_left<need*1.35
+        and (not state.blind.boss or not blind or blind=="The Mouth" or blind=="The Eye"
+            or blind=="The Wall" or blind=="Violet Vessel" or blind=="The Needle")
+        and #live.deck.cards>0 and not state.modifiers.flipped_cards then
+        local refills=sample()
+        if refills then
+            local different
+            for name,candidate in pairs(byName) do
+                if name~=best.name and candidate.score>0 and (not different or candidate.score>different.score
+                    or (candidate.score==different.score and name<different.name)) then different=candidate end
+            end
+            local move=future.choose(live,best,different,exchange(cards,best),refills,tick)
+            if move~=best then move.reason=move.reason or "two hands" return move end
+            if best.score>0 and (best.hi>=need or round.hands_left>1) then best.reason="two hands" best.alternative=second return best end
+        end
+    end
+    if round.hands_left==1 and best.hi<need and round.discards_left>0 and #live.deck.cards>0
+        and not next(forced) then
+        local keep,drop={},{}
+        for _,i in ipairs(best.slots) do keep[i]=true end
+        for i=1,#cards do if not keep[i] and #drop<5 then drop[#drop+1]=i end end
+        if #drop>0 then return {kind="discard",slots=drop,reason="last hand redraw",alternative=best} end
+    end
     if best.lo<need and round.discards_left>0 and #live.deck.cards>0
+        and (not protectDrops or best.score==0 or round.hands_left==1)
         and (best.score*round.hands_left<need or best.score==0) then
         local discard=exchange(cards,best)
         if discard then return discard end

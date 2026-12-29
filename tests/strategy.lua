@@ -46,6 +46,15 @@ local function joker(k,mult)
     return {config={center={key=k,rarity=1}},ability={mult=mult},facing="front"}
 end
 local j,bp=joker("j_joker",4),joker("j_blueprint",0)
+local bus=joker("j_ride_the_bus",8)
+bus.ability.extra=1
+hand[8].debuff=true
+assert(effects.preview(G,{8},{bus}).lo==50)
+hand[8].debuff=false
+assert(effects.preview(G,{8},{bus}).lo==15 and bus.ability.mult==8)
+local disabled=joker("j_joker",4)
+disabled.debuff,disabled.edition=true,{chips=50}
+assert(effects.preview(G,{1,2},{disabled}).lo==52 and disabled.edition.chips==50)
 G.jokers.cards={bp,j}
 check({1,2},260)
 check({1,2},260)
@@ -72,6 +81,77 @@ local g=G.GAME
 g.round_resets={ante=2,blind_choices={Boss="bl_eye"},blind_tags={Big="tag_investment"}}
 g.dollars,g.blind_on_deck=18,"Big"
 assert(market.blind(G)=="blind" and g.dollars==18)
+-- Growth and the Mouth lock belong to the simulated line only.
+blind.disabled,blind.only_hand=false,nil
+G.jokers.cards={green}
+G.deck.cards={hand[5],hand[6]}
+g.current_round.discards_left=2
+local next=effects.nextHand(G,{kind="play",slots={1,2}},{hand[5],hand[6]})
+assert(next.GAME.blind.only_hand=="Pair" and not blind.only_hand)
+assert(next.GAME.current_round.hands_left==3 and g.current_round.hands_left==4)
+assert(next.jokers.cards[1].ability.mult==4 and green.ability.mult==3)
+assert(next.GAME.hands.Pair.played==1 and pair.played==0)
+assert(#next.deck.cards==0 and #G.deck.cards==2 and #next.hand.cards==8)
+next=effects.nextHand(G,{kind="discard",slots={1}},{hand[5]})
+assert(next.jokers.cards[1].ability.mult==2 and green.ability.mult==3)
+assert(next.GAME.current_round.discards_left==1 and g.current_round.discards_left==2)
+G.jokers.cards={}
+blind.disabled=true
+local evaluation=core["src.evaluate"]
+local summit,burglar=joker("j_mystic_summit",0),joker("j_burglar",0)
+summit.ability.extra={mult=15,d_remaining=0}
+assert(evaluation.synergy({burglar,summit})>evaluation.synergy({burglar,joker("j_banner",0)}))
+G.jokers.cards={summit}
+blind.chips=10000
+local tactics=core["src.tactics"]
+local redraw=tactics.choose(G)
+assert(redraw.kind=="discard" and #redraw.slots==1 and redraw.reason=="Mystic Summit")
+for _,i in ipairs(redraw.alternative.slots) do assert(i~=redraw.slots[1]) end
+blind.name,blind.disabled="The Serpent",false
+local serpent=tactics.choose(G)
+assert(serpent.kind=="discard" and #serpent.slots==3)
+for _,i in ipairs(serpent.alternative.slots) do
+    for _,slot in ipairs(serpent.slots) do assert(i~=slot) end
+end
+blind.name,blind.disabled="The Mouth",true
+blind.chips=1
+assert(tactics.choose(G).kind=="play")
+blind.chips=300
+G.jokers.cards={}
+local consume=core["src.consume"]
+for _,c in ipairs(hand) do c.config={center={key="c_base"}} end
+hand[8].seal="Red"
+hand[8].ability.effect="Steel Card"
+hand[8].config.center.key="m_steel"
+local function tarot(k)
+    return {config={center={key=k}},ability={set="Tarot"},can_use_consumeable=function() return true end}
+end
+local profile=evaluation.profile(G)
+local death=assert(consume.plan(G,tarot("c_death"),profile,true))
+assert(death.slots[2]==8 and death.slots[1]~=8)
+local drop=assert(consume.plan(G,tarot("c_hanged_man"),profile,true))
+for _,i in ipairs(drop.slots) do assert(i~=8) end
+hand[8].facing="back"
+assert(not consume.plan(G,tarot("c_death"),profile,true))
+hand[8].facing="front"
+local hermit=tarot("c_hermit")
+G.consumeables={cards={hermit},config={card_limit=2}}
+g.dollars=9
+assert(not market.held(G))
+g.dollars=20
+assert(market.held(G).card==hermit)
+G.consumeables.cards={}
+local photo,chad=joker("j_photograph",0),joker("j_hanging_chad",0)
+assert(evaluation.synergy({photo,chad})>evaluation.synergy({photo,j}))
+assert(evaluation.cash(g,25)==30 and evaluation.cash(g,24)==28)
+pair.l_chips,pair.l_mult=15,1
+pair.played=10
+local p=evaluation.profile(G)
+local sly,wily=joker("j_sly",0),joker("j_wily",0)
+sly.ability.type,sly.ability.t_chips="Pair",50
+wily.ability.type,wily.ability.t_chips="Three of a Kind",100
+assert(evaluation.roster({sly},p)>evaluation.roster({wily},p))
+assert(evaluation.planet(p,"Pair")>evaluation.planet(p,"Straight"))
 local sharp=joker("j_card_sharp",0)
 sharp.cost,sharp.ability.set=6,"Joker"
 credit.ability.set="Joker"
@@ -82,6 +162,16 @@ g.dollars,g.bankrupt_at,g.current_round.reroll_cost=2,-20,5
 assert(market.shop(G,0).kind=="leave")
 g.dollars=10
 assert(market.shop(G,0).kind=="sell")
+G.jokers={cards={},config={card_limit=5}}
+local temperance=tarot("c_temperance")
+temperance.cost=3
+G.shop_jokers.cards={temperance}
+local buffoon={config={center={key="p_buffoon_normal_1"}},cost=4,ability={name="Buffoon Pack"}}
+G.shop_booster={cards={buffoon}}
+g.dollars,g.bankrupt_at=8,0
+assert(market.shop(G,0).card==buffoon)
+G.shop_booster.cards={}
+assert(market.shop(G,0).kind=="leave")
 -- A submitted blind cannot repeat while the game is acknowledging the request.
 G.STATES={BLIND_SELECT=2,SELECTING_HAND=1,SHOP=5,ROUND_EVAL=6,MENU=7,GAME_OVER=8}
 G.STATE,G.STATE_COMPLETE=2,true
@@ -107,4 +197,13 @@ love.keypressed("f10")
 love.mousepressed(0,0,1)
 love.update(1)
 assert(not p.on and calls==1 and p.reason=="manual")
-print("PASS: levels, editions, seals, Blueprint, D08-D12, stone RNG isolation")
+g.won=true
+G.STATE=G.STATES.GAME_OVER
+love.keypressed("f10")
+love.update(0.1)
+assert(not p.on and p.reason=="ended")
+G.STATE=G.STATES.ROUND_EVAL
+love.keypressed("f10")
+love.update(0.1)
+assert(not p.on and p.reason=="won")
+print("PASS: effects, D08-D12, growth, targets, economy, timeout and takeover")

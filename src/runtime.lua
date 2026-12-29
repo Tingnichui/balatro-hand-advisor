@@ -1,6 +1,7 @@
 local game = require("src.game")
 local tactics = require("src.tactics")
 local market = require("src.market")
+local panel=require("src.panel")
 local runtime = {}
 
 local function button(box,id,action)
@@ -42,9 +43,8 @@ local function nextAction(v,p)
         end
         if kind=="skip" then
             local container=box:get_UIE_by_ID("tag_container")
-            local skip=container and container.children[2]
-            if not skip or skip.config.button~="skip_blind" then return end
-            b=skip
+            local skip=container and findButton(container,"skip_blind")
+            if skip then b=skip else kind="blind" end
         end
         return {kind=kind,button=b,reason=k}
     elseif state==s.ROUND_EVAL and v.round_eval then
@@ -106,6 +106,7 @@ local function submit(v,p,a)
     p.count=p.count+1
     local detail=describe(a)
     if kind=="play" then detail=detail.." "..g.blind.name end
+    if kind=="take" then detail=detail.." "..card.config.center.key end
     log(p,"request",detail)
     if kind=="order" then
         local target=v[a.area]
@@ -174,7 +175,7 @@ local function handJob(v,p,view,token)
         return tactics.choose(v,function()
             work=work+1
             if work%24==0 then coroutine.yield(nil,"pending") end
-        end,worlds)
+        end,worlds,function() return p.observer.worlds(token,v,4) end)
     end)
     return function()
         local ok,a,status=coroutine.resume(thread)
@@ -189,8 +190,11 @@ local function update(v,p,dt)
     local view,token=p.observer.read(v)
     if token~=p.token then p.token,p.job,p.plan,p.reason=token,nil,nil,nil end
     if not p.on and not p.visible then return end
-    if v.STATE==v.STATES.GAME_OVER or v.STATE==v.STATES.MENU or v.GAME.won then
-        if p.on then p.stop(v.GAME.won and "won" or "ended") end
+    -- Vanilla sets won before resolving a failed final boss. Wait for the outcome.
+    local lost=v.STATE==v.STATES.GAME_OVER or v.STATE==v.STATES.MENU
+    local won=v.GAME.won and v.STATE==v.STATES.ROUND_EVAL
+    if lost or won then
+        if p.on then p.stop(lost and "ended" or "won") end
         return
     end
     if p.check then
@@ -294,19 +298,7 @@ function runtime.install()
     end
     love.draw=function()
         draw()
-        if not p.visible then return end
-        local f=love.graphics
-        f.push("all")
-        f.origin()
-        f.setScissor()
-        f.setColor(0.05,0.09,0.14,0.92)
-        f.rectangle("fill",12,12,420,76,6,6)
-        f.setColor(0.65,1,0.83,1)
-        f.print("HAND ADVISOR    F6 panel    F10 "..(p.on and "stop" or "start"),24,20)
-        f.setColor(1,1,1,1)
-        f.print(p.reason or (p.job and "Calculating...") or describe(p.plan),24,42)
-        if p.plan and p.plan.alternative then f.print("Alt  "..describe(p.plan.alternative),24,61) end
-        f.pop()
+        if p.visible then panel.draw(p,G) end
     end
     return p
 end

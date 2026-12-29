@@ -15,7 +15,7 @@ parts=['''\ndo
 local modules = {}
 local function require(key) return assert(modules[key], key) end
 ''']
-sources=['rules','decide','rollout','game','effects','tactics','market','runtime']
+sources=['rules','decide','rollout','game','effects','evaluate','future','consume','tactics','market','panel','runtime']
 def include(name):
     text=(root/'src'/(name+'.lua')).read_text(encoding='utf8')
     parts.extend(["modules['src."+name+"'] = (function()",text,"end)()"])
@@ -55,10 +55,12 @@ for name in sources[5:]:
     include(name)
 parts.extend(["modules['src.runtime'].install()", "end", ""])
 files={'advisor.lua':'\n'.join(parts),'upstream-LICENCE':upstream('LICENCE')}
+holdouts=sorted('analysis/'+p.name for p in (root/'analysis').glob('holdout*.txt'))
 for name in ['LICENSE','lovely.toml','NOTICE.md','build.py','docs/ARCHITECTURE.md',
-             'docs/DECISIONS.md','analysis/seed_worker.py','analysis/core_runs.py','analysis/core_case.lua',
+             'docs/DECISIONS.md','analysis/seed_worker.py','analysis/core_runs.py','analysis/summarize.py',
+             'analysis/core_case.lua',
              'tests/fixture.lua','tests/decision.lua','tests/observer.lua','tests/rollout.lua',
-             'tests/core.py','tests/strategy.lua']+['src/'+n+'.lua' for n in sources]:
+             'tests/core.py','tests/strategy.lua']+holdouts+['src/'+n+'.lua' for n in sources]:
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 files['README.md']=(root/'README.md').read_text(encoding='utf8')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):

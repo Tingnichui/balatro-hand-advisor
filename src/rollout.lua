@@ -102,6 +102,24 @@ end
 
 -- Keep the strongest visible group and exchange spare cards, dark ones first.
 local function follow(hand, best, need, hands, discards, stock)
+    if best and best.score>=need then return best end
+    if discards>0 and stock>0 and (not best or best.score<120) then
+        -- Protect four to a flush even when a low pair is currently worth more.
+        local bySuit={}
+        for _,card in ipairs(hand) do
+            local s=card:sub(-1)
+            if s~="?" then bySuit[s]=(bySuit[s] or 0)+1 end
+        end
+        for _,s in ipairs({"C","D","H","S"}) do
+            if bySuit[s]==4 then
+                local drop={}
+                for i,card in ipairs(hand) do
+                    if card:sub(-1)~=s and #drop<5 then drop[#drop+1]=i end
+                end
+                if #drop>0 then return {kind="discard",slots=drop} end
+            end
+        end
+    end
     if best and best.score * hands >= need then return best end
     if best and (discards == 0 or stock == 0) then
         if hands == 1 and #best.slots < 5 then
