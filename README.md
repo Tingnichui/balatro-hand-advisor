@@ -46,6 +46,23 @@ python analysis/summarize.py results.json
 python tests/core.py "游戏目录/Balatro.exe" "基准版目录/advisor.lua"
 ```
 
+另有不计时的对照，覆盖 8 个带拉面的续手决策、固定补牌样本下的牌堆换序、固定 8 组假设下的暗牌身份变化和 12 个商店决策。只比较这些场景返回的完整决策。单独测试日志时用模拟对象检查背面牌属性未被访问。
+
+不传对照版本也会执行 `tests/continuation.lua`。它在独立内存副本中比较当前续手筛选、按强化牌位补查的实验方案与固定顺序穷举。下列可选实验只读取游戏文件，生成合成手牌，不启动引擎。实验方案未接入正式核心。
+
+```powershell
+python -B tests/core.py "游戏目录/Balatro.exe" --audit samples
+python -B tests/core.py "游戏目录/Balatro.exe" --audit refresh
+python -B tests/core.py "游戏目录/Balatro.exe" --audit validation
+python -B tests/core.py "游戏目录/Balatro.exe" --audit resources
+```
+
+`samples` 对比 4 与 16 组补牌，`refresh` 在 4 组补牌下额外比较同分换牌首手，`validation` 用另外两批合成局面复核。输出包括续手漏选次数、比较首手时的平均规划耗时、独立补牌下的胜负互换及通过率差。这里一次通过只指两手内达标。实验范围见[离线研究](docs/PLAYTEST.md)。
+
+用于隔离回归的单项候选可由 `python -B analysis/refresh.py dist/core/BalatroHandAdvisor/advisor.lua local/perf/refresh.lua` 生成。输入限哈希匹配的性能基线，输出需使用已存在目录中的新文件。它保留原候选并额外比较同分换牌，不包含扩展续手。不会改变正式构建或安装目录。
+
+`resources` 以同分换牌版为对照，额外比较保留强化牌和留手收益的方案。记录双方都通过时的黄金牌收入差和蓝封留手数差，未模拟生成星球牌。要生成该实验版，运行 `python -B analysis/refresh.py dist/core/BalatroHandAdvisor/advisor.lua local/perf/refresh-protected.lua --protect`。
+
 ### 整局复盘与版本对照
 
 下面的命令在固定的 100 局上回归。每次运行使用新的报告文件名和日志目录。两个进程可以并行运行，内存紧张时改用 `--jobs 1`。将 `holdout100.txt` 换成 `holdout_next100.txt` 可复测第二组 100 局，比较时需要选择使用同一组种子的报告。
@@ -59,5 +76,15 @@ python -B analysis/replay.py trial.json local/trial trial.md --before analysis/b
 单独复盘时省略 `--before` 和后面的文件名。基准报告保存在源码仓库中。验收未通过时运行器返回非零退出码，已保存的报告仍可复盘。日志按种子记录入关状态、操作请求、成交确认与出牌结算。记录只在隔离运行器内启用，决策不读取这些日志。快速模式不用于测试正常游戏帧率。
 
 隔离运行器使用临时引擎目录和独立的 LOVE 存档标识。Windows 测试进程不创建控制台窗口，在加载引擎前将窗口线程绑定到独立桌面并校验名称。隔离失败时终止该局，不切换用户的输入桌面。此设置只影响测试进程。
+
+新报告保存批次与单局墙钟时间、并发数和日志选项。传入 `--trace` 时可额外指定 `--evidence`，按操作编号记录选牌时可见的牌面、剩余次数与已有备选描述，以及商店公开报价。背面牌写作问号。默认关闭，性能对照应保持两边选项一致。
+
+开启 `--evidence` 后，离店时还会记录商店已算出的主力牌型、战力、目标和风险判断。`replay.py` 自动汇总已确认离店、选关并与底注及目标匹配的下一关，列出预测达到目标 110% 仍失败的记录。跳关、重掷 Boss 和目标变化会使配对失效。历史日志缺失的预测不会回填。
+
+给 `replay.py` 同时传入 `--before` 和 `--before-traces` 可检查两批全部有终局记录的配对，包括胜负相同的局。对照要求各自的日志目录有匹配的 `build.txt`。另可离线汇总同一构建、相同速度模式的不同种子组，需保留本机逐局日志。
+
+```powershell
+python -B analysis/losses.py --pair analysis/draw_fixed100.json local/draw_fixed100 --pair analysis/draw_fresh100.json local/draw_fresh100 local/losses.md
+```
 
 输出包括小丑牌和 Boss 计分入口检查、助手更新耗时、已结算关数、操作数、可核对手数和偏差数。达到指定关数或游戏结束时停止。只有胜利标志与回合结算状态同时成立才记为胜利。最终 Boss 落败也可能置位 `won`，必须优先识别游戏结束状态。最后一次现金结算和跳盲不计入胜负判断。详细边界见[实施记录](docs/ARCHITECTURE.md)与[验收用例](docs/DECISIONS.md)。

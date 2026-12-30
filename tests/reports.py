@@ -1,12 +1,17 @@
 """Regression tests for full-run acceptance and paired reviews. No game needed."""
 import sys
+import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
 from replay import compare, replay, report
 from summarize import summarize
+from losses import review
+from core_runs import timed_run
+from refresh import candidate
 
 
 def batch(n=100):
@@ -18,6 +23,92 @@ def batch(n=100):
 
 
 class Reports(unittest.TestCase):
+    def test_candidate_scope(self):
+        root = Path(__file__).resolve().parents[1]/"src"
+        source = "\n".join((root/f"{name}.lua").read_text(encoding="utf8") for name in ("future","tactics"))
+        basic = candidate(source)
+        protected = candidate(source,protect=True)
+        for variant in (basic,protected):
+            self.assertIn("refresh.score==play.score",variant)
+            self.assertIn("round.hands_left==2",variant)
+            self.assertEqual(variant.count("add(play)"),1)
+            with self.assertRaises(ValueError):
+                candidate(variant)
+        self.assertNotIn("keep.score==play.score",basic)
+        self.assertIn("keep.score==play.score",protected)
+        with self.assertRaises(ValueError):
+            candidate(source+source)
+
+    def test_shop_forecast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            path = folder/"0.tsv"
+            data = batch(1)
+            data["evidence"] = True
+            data["runs"][0].update(blind="The Eye",actions=3,cashouts=0,score=540)
+            text = ("PUBLIC\t1\tforecast\t6\t600\t720\tPair\t0\n"
+                    "ACTION\t1\tleave\t7\t0\t0\t-\t-\tleave\n"
+                    "ACTION\t2\tblind\t7\t0\t0\t-\t-\tblind  Boss\n"
+                    "ROUND\t3\t6\tThe Eye\t600\t7\t4\t4\t\n"
+                    "ACTION\t3\tplay\t7\t0\t0\t-\tPair\tplay\nPOINTS\t540\tPair\n"
+                    "ACK\t1\nACK\t2\nACK\t3\n")
+            path.write_text(text)
+            result = report(data,folder)
+            self.assertIn("预测 120.0% · 实得 90.0% · 未预警",result)
+            self.assertIn("| 未预警 | 0 | 1 |",result)
+            for original,replacement in (("ACK\t1\n",""),("ACK\t2\n",""),("blind","skip"),
+                                         ("blind","reroll_boss"),("600","900"),("forecast\t6","forecast\t5")):
+                path.write_text(text.replace(original,replacement,1))
+                self.assertIn("匹配 0 关",report(data,folder))
+
+    def test_elapsed(self):
+        for result in ({"status":"ended"},RuntimeError("aborted")):
+            with patch("core_runs.run",side_effect=[result]), patch("core_runs.time.perf_counter",side_effect=[1,3.5]):
+                row = timed_run(("X",None))
+                self.assertEqual(row["elapsed_s"],2.5)
+                self.assertEqual(row["status"],"ended" if isinstance(result,dict) else "error")
+
+    def test_complete_comparison(self):
+        with tempfile.TemporaryDirectory() as directory:
+            old,new = Path(directory)/"old",Path(directory)/"new"
+            before,after = batch(1),batch(1)
+            text = ("ROUND\t1\t1\tBig Blind\t450\t4\t1\t4\t\n"
+                    "ACTION\t1\tplay\t4\t0\t0\t-\tPair\tplay 1,2\nPOINTS\t460\tPair\n"
+                    "ACTION\t2\tcash\t4\t0\t460\t-\t-\tcash\n"
+                    "ACTION\t3\troll\t10\t5\t0\t-\t-\troll\n"
+                    "ROUND\t4\t1\tThe Eye\t600\t5\t4\t4\t\n"
+                    "ACTION\t4\tplay\t5\t0\t0\t-\tPair\tplay 1,2\nPOINTS\t580\tPair\n"
+                    "ACK\t1\nACK\t2\nACK\t3\nACK\t4\n")
+            for folder,data in ((old,before),(new,after)):
+                folder.mkdir()
+                (folder/"build.txt").write_text("a")
+                (folder/"0.tsv").write_text(text)
+                data["runs"][0].update(blind="The Eye",actions=4,cashouts=1,score=580,elapsed_s=3)
+                data.update(elapsed_s=4,jobs=1)
+            def render():
+                return report(after,new,before,old)
+            self.assertIn("任一字段不同 0 局",render())
+            self.assertIn("P95 3.00",render())
+            path = old/"report.json"
+            path.write_text(json.dumps(before))
+            result = review([(path,old)])
+            self.assertIn("1/1 (100.0%)",result)
+            self.assertIn("| 5 / 5 |",result)
+            with self.assertRaises(ValueError):
+                review([(path,old),(path,old)])
+            (new/"0.tsv").write_text(text.replace("play 1,2","play 2,3"))
+            self.assertIn("第 1 步",render())
+            (new/"0.tsv").write_text(text.replace("ACK\t4\n",""))
+            self.assertIn("ACK",render())
+            with self.assertRaises(ValueError):
+                review([(path,new)])
+            (new/"0.tsv").write_text(text+"ACTION\t5\torder\t5\t0\t580\t-\t-\torder\n")
+            after["runs"][0]["actions"]=5
+            self.assertIn("第 5 步",render())
+            (old/"build.txt").write_text("other")
+            with self.assertRaises(ValueError):
+                render()
+
     def test_acceptance(self):
         for n in (20, 100):
             data = batch(n)

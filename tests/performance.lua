@@ -1,5 +1,6 @@
 -- Compare all output fields before timing. No wall-clock threshold in CI.
 local function same(a,b)
+    if a==b then return end
     if type(a)~="table" then assert(a==b,tostring(a).." vs "..tostring(b)) return end
     for k,v in pairs(a) do same(v,b[k]) end
     for k in pairs(b) do assert(a[k]~=nil,k) end
@@ -74,3 +75,4 @@ local function benchmark(label,run)
 end
 benchmark("Search",search)
 benchmark("Preview",preview)
+return same

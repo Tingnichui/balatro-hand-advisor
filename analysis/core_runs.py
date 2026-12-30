@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 from summarize import summarize
@@ -34,6 +35,7 @@ def run(case):
             lua_string(s) for s in [identity,args.game,mod,seed]) + "," + str(args.rounds)
         header += "\nFAST="+("true" if args.fast else "false")
         header += "\nTRACE="+("true" if args.trace else "false")
+        header += "\nEVIDENCE="+("true" if args.evidence else "false")
         script = root / "case.lua"
         script.write_text(header+"\n"+(HERE/"core_case.lua").read_text("utf8"),encoding="utf8")
         proc = subprocess.run([sys.executable,"-u",str(HERE/"seed_worker.py"),folder,str(script)],
@@ -42,7 +44,7 @@ def run(case):
         output=proc.stdout.decode("utf8","replace")
         if args.trace:
             lines=[line for line in output.splitlines()
-                   if line.startswith(("ACTION\t","ROUND\t","POINTS\t","ACK\t","mismatch\t"))]
+                   if line.startswith(("ACTION\t","ROUND\t","POINTS\t","ACK\t","mismatch\t","PUBLIC\t"))]
             (args.trace/(seed+".tsv")).write_text("\n".join(lines)+"\n",encoding="utf8")
         if not args.report or proc.returncode or "mismatch" in output:
             print(identity,"\n".join(line for line in output.splitlines() if "LONG DT" not in line)[-1200:],flush=True)
@@ -62,6 +64,15 @@ def run(case):
                     mismatches=int(result[5]),status=result[6],state=int(result[7]),passed=passed,
                     p95=round(float(metrics[2]),3),slowest=round(float(metrics[3]),3))
 
+def timed_run(case):
+    start=time.perf_counter()
+    try:
+        row=run(case)
+    except Exception as exc:
+        row=dict(seed=case[0],status="error",passed=False,detail=str(exc))
+    row["elapsed_s"]=round(time.perf_counter()-start,6)
+    return row
+
 def batch(args):
     seeds=args.seeds
     if args.holdout:
@@ -80,17 +91,17 @@ def batch(args):
         frozen=Path(folder)/"advisor.lua"
         shutil.copyfile(args.mod,frozen)
         digest=hashlib.sha256(frozen.read_bytes()).hexdigest()
-        report=dict(build=digest,fast=args.fast,seeds=seeds,runs=rows)
+        report=dict(build=digest,fast=args.fast,seeds=seeds,runs=rows,jobs=args.jobs,
+                    trace=bool(args.trace),evidence=args.evidence)
         if args.trace:
             (args.trace/"build.txt").write_text(digest,encoding="ascii")
         args.mod=frozen
-        jobs={pool.submit(run,(s,args)):s for s in seeds}
+        start=time.perf_counter()
+        jobs=[pool.submit(timed_run,(s,args)) for s in seeds]
         for job in concurrent.futures.as_completed(jobs):
-            try:
-                row=job.result()
-            except Exception as exc:
-                row=dict(seed=jobs[job],status="error",passed=False,detail=str(exc))
+            row=job.result()
             rows.append(row)
+            report["elapsed_s"]=round(time.perf_counter()-start,6)
             print(len(rows),row["seed"],row["status"],row.get("cashouts"),row.get("mismatches"),flush=True)
             if args.report:
                 temp=args.report.with_name(args.report.name+"."+digest[:12]+".tmp")
@@ -118,9 +129,12 @@ if __name__=="__main__":
     parser.add_argument("--jobs",type=int,choices=[1,2],default=1)
     parser.add_argument("--report",type=Path)
     parser.add_argument("--trace",type=Path,help="New directory for per-seed decision logs")
+    parser.add_argument("--evidence",action="store_true",help="Include public cards, offers and available alternative")
     parser.add_argument("--holdout",nargs="?",const="holdout7.txt",
                         choices=sorted(p.name for p in HERE.glob("holdout*.txt")))
     args=parser.parse_args()
+    if args.evidence and not args.trace:
+        parser.error("--evidence requires --trace")
     args.game=args.game.resolve(strict=True)
     args.mod=args.mod.resolve(strict=True)
     if args.report and args.report.exists():

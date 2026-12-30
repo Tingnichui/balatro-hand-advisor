@@ -24,12 +24,42 @@ local source,n = mod:gsub("modules%['src.runtime'%]%.install%(%)","_CORE=modules
 assert(n==1)
 -- Observe requests in the isolated worker only. Never feed trace data into play.
 if TRACE then
-    source,n=source:gsub('log%(p,"request",detail%)','BHA_trace(v,p.count,a,detail) %0')
+    source,n=source:gsub('log%(p,"request",detail%)','BHA_trace(v,p.count,a,detail,describe) %0')
     assert(n==1)
+    local forecast
+    if EVIDENCE then
+        -- Reuse the exact forecast that priced the shop, without another evaluation.
+        source,n=source:gsub('return {kind="leave",reason="save interest"}',
+            'BHA_forecast(p,base,danger) %0')
+        assert(n==1,"missing shop forecast hook")
+        function BHA_forecast(p,base,danger)
+            forecast={p.ante,p.target,base.now,base.route,danger and 1 or 0}
+        end
+    end
     local entering=true
-    function BHA_trace(v,id,a,detail)
+    local function visible(area,hand)
+        local out={}
+        for i,c in ipairs(area and area.cards or {}) do
+            if c.facing~="front" then out[i]="?"
+            elseif hand then
+                out[i]=table.concat({c.base.value or "-",c.base.suit or "-",c.config.center.key,
+                    c.seal or "-",c.edition and c.edition.type or "-",c.debuff and "off" or "on"},"/")
+            else out[i]=c.config.center.key.."@"..tostring(c.cost) end
+        end
+        return table.concat(out,",")
+    end
+    function BHA_trace(v,id,a,detail,describe)
         local g,k=v.GAME,a.kind
         local c=a.victim or a.card
+        if EVIDENCE and v.STATE==v.STATES.SELECTING_HAND then
+            print("PUBLIC",id,"hand",g.current_round.hands_left,g.current_round.discards_left,
+                visible(v.hand,true),a.alternative and describe(a.alternative) or "-")
+        elseif EVIDENCE and v.STATE==v.STATES.SHOP then
+            print("PUBLIC",id,"shop",g.current_round.reroll_cost,visible(v.shop_jokers),
+                visible(v.shop_vouchers),visible(v.shop_booster))
+            if k=="leave" and forecast then print("PUBLIC",id,"forecast",unpack(forecast)) end
+        end
+        forecast=nil
         if k=="blind" then entering=true end
         if entering and (k=="play" or k=="discard") then
             local row={}

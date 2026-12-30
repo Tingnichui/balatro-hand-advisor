@@ -1,6 +1,9 @@
 """Summarize isolated runs. A loss label describes evidence, not a causal claim."""
 import argparse
 import json
+from itertools import zip_longest
+from math import ceil
+from statistics import median
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -12,20 +15,40 @@ def replay(path, row):
     confirmed = {s[1] for s in lines if s[0] == "ACK"}
     rounds, hands, spend = [], Counter(), Counter()
     action = 0
+    shop = Counter()
+    forecasts = {}
+    pending = None
     for fields in lines:
         event, *v = fields
-        if event == "ROUND":
+        if event == "PUBLIC" and v[1]=="forecast":
+            index, _, ante, target, power, route, danger = v
+            if index in forecasts or danger not in ("0","1") or float(target)<=0:
+                raise ValueError(f"{path}: invalid forecast at {index}")
+            forecasts[index] = dict(ante=int(ante),target=float(target),power=float(power),
+                                    route=route,danger=danger=="1")
+        elif event == "ROUND":
             _, ante, blind, target, cash, plays, drops, jokers = v
             rounds.append(dict(ante=int(ante), blind=blind, target=float(target),
                                cash=float(cash), hands=int(plays), drops=int(drops),
-                               jokers=jokers, plays=[], discarded=0, result="open"))
+                               jokers=jokers, plays=[], discarded=0, result="open", shop=shop))
+            shop = Counter()
+            if pending and pending.get("entered") and pending["ante"]==int(ante) and pending["target"]==float(target):
+                rounds[-1]["forecast"] = pending
+            pending = None
         elif event == "ACTION":
             index, kind, cash, cost, score, card, name, detail = v
             action += 1
             if int(index) != action:
                 raise ValueError(f"{path}: missing or duplicate action")
+            if kind=="leave":
+                pending = forecasts.get(index) if index in confirmed else None
+            elif kind in ("skip","reroll_boss"):
+                pending = None
+            elif kind=="blind" and pending:
+                pending["entered"] = index in confirmed
             if index in confirmed and kind in ("roll", "buy", "pack", "voucher"):
                 spend[kind] += float(cost)
+                shop[kind] += float(cost)
             if kind == "cash":
                 rounds[-1].update(result="won", score=float(score))
             if kind == "discard" and index in confirmed:
@@ -57,26 +80,66 @@ def compare(before, after):
     return Counter((a.get(seed), b.get(seed)) for seed in before["seeds"])
 
 
-def divergence(seed, before, after):
-    def actions(folder):
-        lines = (folder / (seed+".tsv")).read_text(encoding="utf8").splitlines()
-        return [line.split("\t")[-1].strip() for line in lines if line.startswith("ACTION\t")]
-    for i, (x, y) in enumerate(zip(actions(before), actions(after)), 1):
-        if x != y:
-            return f"第 {i} 步，{x} → {y}"
-    return "共同操作记录无差异"
+def check_build(data, folder):
+    if (folder/"build.txt").read_text(encoding="ascii").strip() != data["build"]:
+        raise ValueError("Trace directory and report have different builds")
+
+
+def trace_diff(previous, data, before, after):
+    check_build(previous,before)
+    check_build(data,after)
+    def completed(batch):
+        return {r["seed"]:r for r in batch["runs"] if r["status"] in ("won","ended")}
+    def events(folder, row):
+        path = folder/(row["seed"]+".tsv")
+        replay(path,row)
+        groups = defaultdict(list)
+        for line in path.read_text(encoding="utf8").splitlines():
+            kind, _, value = line.partition("\t")
+            if kind in ("ACTION","ACK","ROUND","POINTS","mismatch"):
+                groups[kind].append(value.strip())
+        return groups
+    old, new = completed(previous), completed(data)
+    pairs = old.keys() & new.keys()
+    changes = []
+    action_changes = 0
+    for seed in sorted(pairs):
+        a,b = old[seed],new[seed]
+        left,right = events(before,a),events(after,b)
+        fields = [k for k in ("status","state","ante","blind","score","target","money","cashouts",
+                              "actions","checked","mismatches","passed") if a.get(k)!=b.get(k)]
+        fields += [k for k in ("ROUND","ACK","POINTS","mismatch") if left[k]!=right[k]]
+        first = next(((i,x,y) for i,(x,y) in enumerate(zip_longest(left["ACTION"],right["ACTION"]),1)
+                      if x!=y),None)
+        if first:
+            action_changes += 1
+            i,x,y = first
+            fields.append(f"第 {i} 步 `{x or '缺失'}` → `{y or '缺失'}`".replace("\t"," "))
+        if fields:
+            changes.append(f"- {seed} · {a['status']} → {b['status']} · " + "、".join(fields))
+    return ["### 全部配对局的操作与结算对照", "",
+            f"有终局记录的配对 {len(pairs)} 局，未配对 {len(data['seeds'])-len(pairs)} 局，"
+            f"操作记录不同 {action_changes} 局，任一字段不同 {len(changes)} 局。"
+            "操作包含资金、分数和描述，仅列首处差异，不能据此判定败因。", "", *changes, ""]
 
 
 def report(data, traces, previous=None, before_traces=None):
     digest = traces / "build.txt"
-    if digest.exists() and digest.read_text(encoding="ascii").strip() != data["build"]:
-        raise ValueError("Trace directory and report have different builds")
+    if digest.exists():
+        check_build(data,traces)
+    if before_traces and not previous:
+        raise ValueError("--before-traces requires --before")
     totals, passed = summarize(data)
     n = len(data["seeds"])
     output = [f"# 白注红牌组复盘 · {data['build'][:12]}", "",
               f"共 {n} 局，通关 {totals['won']} 局，落败 {totals['ended']} 局，"
               f"其余 {n-totals['won']-totals['ended']} 局。核分 {totals['checked']} 手，"
               f"越界 {totals['errors']} 手。验收{'通过' if passed else '未通过'}。", ""]
+    if "elapsed_s" in data and data["runs"]:
+        times = sorted(r["elapsed_s"] for r in data["runs"])
+        output += [f"{data['jobs']} 个工作线程，已返回 {len(times)}/{n} 局，"
+                   f"批次墙钟 {data['elapsed_s']:.2f} 秒，单局中位数 {median(times):.2f} 秒，"
+                   f"P95 {times[ceil(.95*len(times))-1]:.2f} 秒（含启动、退出和异常局）。", ""]
     if previous:
         changes = compare(previous, data)
         flips = changes["ended","won"] + changes["won","ended"]
@@ -85,16 +148,10 @@ def report(data, traces, previous=None, before_traces=None):
                    f"胜转负 {changes['won','ended']} 局，胜负未变 {same} 局，"
                    f"无有效配对 {n-same-flips} 局。", ""]
         if before_traces:
-            old = {r["seed"]:r["status"] for r in previous["runs"]}
-            output += ["### 结局变化与首次操作差异", "",
-                       "对比操作描述，包含评分变化。首次差异不一定导致最终胜负。", ""]
-            for row in sorted(data["runs"], key=lambda r:r["seed"]):
-                seed, status = row["seed"], row["status"]
-                if old.get(seed) != status and seed in old and "error" not in (old[seed],status):
-                    output.append(f"- {seed} · {old[seed]} → {status} · {divergence(seed,before_traces,traces)}")
-            output.append("")
+            output += trace_diff(previous,data,before_traces,traces)
     antes, bosses, styles = (defaultdict(Counter) for _ in range(3))
     spend, failures, issues = Counter(), [], []
+    forecasts, surprises, observed = defaultdict(Counter), [], 0
     for row in sorted(data["runs"], key=lambda r:r["seed"]):
         seed, status = row["seed"], row["status"]
         if not row["passed"] or status not in ("won","ended"):
@@ -105,6 +162,15 @@ def report(data, traces, previous=None, before_traces=None):
         spend.update(costs)
         styles[hands.most_common(1)[0][0] if hands else "未知"][status] += 1
         for r in rounds:
+            observed += 1
+            f = r.get("forecast")
+            if f and r["result"] in ("won","ended"):
+                ratio = f["power"]/f["target"]
+                forecasts[f["danger"]][r["result"]] += 1
+                if r["result"]=="ended" and ratio>=1.1:
+                    surprises.append(f"- {seed} · 底注 {r['ante']} {r['blind']} · {f['route']} · "
+                                     f"预测 {ratio:.1%} · 实得 {r['score']/r['target']:.1%} · "
+                                     f"{'已预警' if f['danger'] else '未预警'}")
             if r["blind"] not in ("Small Blind", "Big Blind"):
                 bosses[r["blind"]][r["result"]] += 1
                 antes[r["ante"]][r["result"]] += 1
@@ -121,6 +187,16 @@ def report(data, traces, previous=None, before_traces=None):
                             f"{last['discarded']}/{last['drops']} | {line} | {last['jokers']} |")
     if issues:
         output += ["## 异常与核分问题", "", *issues, ""]
+    if data.get("evidence") or forecasts:
+        matched = sum(c.total() for c in forecasts.values())
+        output += ["## 离店预测与下一关", "",
+                   f"终局记录中 {observed} 关，匹配 {matched} 关。首关、缺记录、跳关、重掷 Boss 或目标变化等不匹配。"
+                   "预警取商店实际风险判断，战力比值不代表概率。", "",
+                   "| 离店判断 | 通过 | 落败 |", "|---|---:|---:|"]
+        for flag,label in ((False,"未预警"),(True,"已预警")):
+            c = forecasts[flag]
+            output.append(f"| {label} | {c['won']} | {c['ended']} |")
+        output += ["",f"预测战力达到目标 110% 仍落败 {len(surprises)} 关。", "", *surprises, ""]
     output += ["以下统计只含正常结束的对局。主力牌型取全局计分次数最多的一种，"
                "仅用于分组。消费按已确认交易的标价累计，不抵扣卖牌收入。", "",
                " · ".join(f"{k} ${spend[k]:g}" for k in ("buy","roll","pack","voucher")), ""]

@@ -1,9 +1,14 @@
 """Optional local integration check. No game files are copied to the project."""
 from pathlib import Path
-import re, sys, zipfile, tomllib
+import argparse, re, sys, zipfile, tomllib
 from lupa.luajit21 import LuaRuntime
 root=Path(__file__).resolve().parents[1]
-z=zipfile.ZipFile(sys.argv[1])
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("game",type=Path)
+parser.add_argument("control",type=Path,nargs="?")
+parser.add_argument("--audit",choices=("samples","refresh","validation","resources"))
+args=parser.parse_args()
+z=zipfile.ZipFile(args.game)
 def read(name):
     return z.read(name+'.lua').decode().replace('\r','')
 def function(name,start):
@@ -33,9 +38,34 @@ for patch in tomllib.loads((base/'lovely.toml').read_text())['patches'][1:]:
     assert sum(l.strip()==rule['pattern'] for l in body.splitlines())==1
 lua.execute(mod.replace("modules['src.runtime'].install()", "core=modules"))
 # Optional comparison against an earlier bundled advisor.lua, without launching the game.
-if len(sys.argv) > 2:
-    baseline=Path(sys.argv[2]).read_text(encoding='utf8')
+if args.control:
+    baseline=args.control.read_text(encoding='utf8')
     lua.execute(baseline.replace("modules['src.runtime'].install()", "baseline=modules"))
-    lua.execute((root/'tests/performance.lua').read_text(encoding='utf8'))
+    same=lua.execute((root/'tests/performance.lua').read_text(encoding='utf8'))
+    lua.execute((root/'tests/fixture.lua').read_text(encoding='utf8'))
+    lua.execute((root/'tests/parity.lua').read_text(encoding='utf8'),same)
     lua.execute((root/'tests/fixture.lua').read_text(encoding='utf8'))
 lua.execute((root/'tests/strategy.lua').read_text(encoding='utf8'))
+# Exercise the isolated trace hook without starting the engine.
+case=(root/'analysis/core_case.lua').read_text(encoding='utf8')
+lua.compile(case)
+hook=case[case.index("if TRACE then"):case.index('assert(loadstring(source,"advisor"))')]
+lua.execute("local source,n=...; TRACE=true; EVIDENCE=true\n"+hook+"\nassert(loadstring(source))()",
+            mod.replace("modules['src.runtime'].install()", "_CORE=modules"))
+lua.execute((root/'tests/trace.lua').read_text(encoding='utf8'))
+# Expose the local continuation scorer only in a fresh offline module copy.
+lua.execute((root/'tests/fixture.lua').read_text(encoding='utf8'))
+probe=mod.replace("function future.choose(", """future.testFinish=finish
+function future.testSetFinish(f) finish=f end
+function future.choose(""")
+lua.execute(probe.replace("modules['src.runtime'].install()", "core=modules"))
+trial=lua.execute((root/'analysis/shortlist.lua').read_text(encoding='utf8'))
+lua.execute((root/'tests/continuation.lua').read_text(encoding='utf8'),trial)
+if args.audit:
+    sys.path.insert(0,str(root/'analysis'))
+    from refresh import candidate
+    lua.execute(candidate(probe).replace("modules['src.runtime'].install()", "refreshCore=modules"))
+    if args.audit=="resources":
+        lua.execute(candidate(probe,protect=True).replace("modules['src.runtime'].install()", "protectedCore=modules"))
+    lua.execute((root/'tests/fixture.lua').read_text(encoding='utf8'))
+    lua.execute((root/'analysis/decision_audit.lua').read_text(encoding='utf8'),trial,args.audit)
