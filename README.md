@@ -2,6 +2,10 @@
 
 Windows Steam 单人原版的实验性助手。默认只显示建议，F10 开启或停止自动操作，F6 切换面板。面板使用中文，商品名称跟随游戏语言，牌位从左到右从 1 开始。自动模式会实际出牌、弃牌、换位、使用消耗牌、买卖、开包、刷新和选择盲注。按其他普通键或点击鼠标会交还控制权。已经提交给游戏的动作可能仍会结算。
 
+## 继续开发
+
+在源码仓库中先读[当前路线与会话交接](https://github.com/Tingnichui/balatro-hand-advisor/blob/main/docs/PLAN.md)，再查[实战与性能记录](https://github.com/Tingnichui/balatro-hand-advisor/blob/main/docs/PLAYTEST.md)和[模块边界](docs/ARCHITECTURE.md)。当前维护独立核心。仓库中的 `local-setup.ps1` 仍指向历史版本 v0.37.0-alpha，安装新核心请按下文操作。
+
 ## 构建与安装
 
 1. 在仓库根目录运行 `python build.py`。需要 Python 3.11+ 和 Git。构建脚本从锁定提交读取计分库。产物位于 `dist/core/BalatroHandAdvisor` 和 `dist/BalatroHandAdvisor-core-alpha.zip`。
