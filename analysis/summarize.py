@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 
 
+def acceptance_batch(report):
+    # Older reports did not distinguish a predeclared set from manually selected runs.
+    return len(report["seeds"]) in (20,100) and ("holdout" not in report or bool(report["holdout"]))
+
+
 def summarize(report):
     seeds = report["seeds"]
     rows = {row["seed"]: row for row in report["runs"]}
@@ -25,7 +30,7 @@ def summarize(report):
                 or row.get("checked",0)<=0 or "mismatches" not in row or "state" not in row):
             counts["invalid"] += 1
     n = len(seeds)
-    passed = (n in (20,100) and counts["won"]*2 >= n and counts["won"] + counts["ended"] == n
+    passed = (acceptance_batch(report) and counts["won"]*2 >= n and counts["won"] + counts["ended"] == n
               and not counts["invalid"] and not counts["errors"])
     return counts, passed
 
@@ -37,4 +42,4 @@ if __name__ == "__main__":
         data = json.loads(file.read_text(encoding="utf8"))
         totals, accepted = summarize(data)
         print(file.name, data["build"][:12], f'{totals["won"]}/{len(data["seeds"])}',
-              dict(totals), "PASS" if accepted else "FAIL")
+              dict(totals), "DIAGNOSTIC" if not acceptance_batch(data) else "PASS" if accepted else "FAIL")

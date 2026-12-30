@@ -75,6 +75,8 @@ local function value(c,p)
     if k=="j_ancient" and p.level>=3 then bonus=bonus+4 end
     if k=="j_green_joker" or k=="j_blackboard" or k=="j_burglar" then bonus=bonus+6 end
     if k=="j_card_sharp" and p.played>4 then bonus=bonus+2 end
+    -- The concealed row cannot be targeted for a sale under Amber Acorn.
+    if k=="j_luchador" and p.finish and p.boss=="bl_final_acorn" then return bonus end
     if k=="j_luchador" and p.boss=="bl_final_vessel" then return 45 end
     if k=="j_luchador" and p.beforeBoss and eval.danger(p) then return 25 end
     if k=="j_abstract" and p.ante<4 then bonus=bonus+2 end
@@ -130,7 +132,7 @@ function market.release(v)
     if not blind.boss or blind.disabled then return end
     local p,weak,rank=profile(v),nil,math.huge
     if (eval.danger(p) or blind.name=="The Mouth" or blind.name=="The Eye" or p.ante>=7)
-        and p.owned.j_luchador and p.owned.j_luchador:can_sell_card() then
+        and p.owned.j_luchador and not p.owned.j_luchador.debuff and p.owned.j_luchador:can_sell_card() then
         return {kind="release",card=p.owned.j_luchador,reason="disable boss"}
     end
     if blind.name~="Verdant Leaf" then return end
@@ -214,15 +216,20 @@ function market.shop(v,rolls)
         if victim then delta=delta-value(victim,p) end
         local candidate=eval.forecast(p,row)
         local ratio=candidate.now/base.now
+        if candidate.target~=base.target then
+            ratio=ratio*base.target/candidate.target
+            if k=="j_luchador" and ratio<=1 then return -100 end
+        end
         local weight=danger and 0.15 or (behind and 0.6 or 0.4)
-        local gain=(1-weight)*math.log(ratio)+weight*math.log(candidate.later/base.later)
+        local gain=p.finish and math.log(ratio) or
+            (1-weight)*math.log(ratio)+weight*math.log(candidate.later/base.later)
         if p.finish and k~="j_luchador" then
             -- No later shop to realize the value of income or growth.
             delta=delta*0.35+gain*40
         else
             delta=delta+gain*((danger or p.ante>=4) and 24 or 12)
         end
-        if victim and ratio<0.9 and candidate.now<p.target*1.2
+        if victim and ratio<0.9 and candidate.now<candidate.target*1.2
             and k~="j_blueprint" and k~="j_brainstorm" and k~="j_luchador" then return -100 end
         local left=(victim and market.afterSale(g,victim) or cash)-c.cost-reserve
         local combo=0

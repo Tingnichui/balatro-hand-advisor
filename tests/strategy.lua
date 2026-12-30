@@ -106,7 +106,7 @@ next=effects.nextHand(G,{kind="discard",slots={1}},{hand[5]})
 assert(next.jokers.cards[1].ability.mult==2 and green.ability.mult==3)
 assert(next.GAME.current_round.discards_left==1 and g.current_round.discards_left==2)
 local ramen=joker("j_ramen",0)
-ramen.ability.x_mult,ramen.ability.extra=2,0.01
+ramen.ability.x_mult,ramen.ability.extra,ramen.ability.type=2,0.01,""
 G.jokers.cards={ramen}
 local after=effects.nextHand(G,{kind="discard",slots={1,2}},{hand[5],hand[6]})
 assert(math.abs(after.jokers.cards[1].ability.x_mult-1.98)<1e-8 and ramen.ability.x_mult==2)
@@ -148,6 +148,23 @@ local serpent=tactics.choose(G)
 assert(serpent.kind=="discard" and #serpent.slots==3)
 for _,i in ipairs(serpent.alternative.slots) do
     for _,slot in ipairs(serpent.slots) do assert(i~=slot) end
+end
+do
+    local deck=G.deck.cards
+    G.deck.cards={true,true,true,true,true,true,true,true}
+    local banner=joker("j_banner",0)
+    banner.ability.extra=25
+    G.jokers.cards={summit,banner,green,ramen}
+    local probe=effects.afterDiscards(G,2,6)
+    assert(probe.GAME.current_round.discards_left==0 and g.current_round.discards_left==2)
+    assert(probe.jokers.cards[3].ability.mult==1 and green.ability.mult==3)
+    assert(math.abs(probe.jokers.cards[4].ability.x_mult-1.94)<1e-8 and ramen.ability.x_mult==2)
+    local move=tactics.choose(G)
+    assert(move.reason=="Mystic Summit" and #move.slots==3)
+    banner.ability.extra=500
+    blind.chips=1000000
+    assert(tactics.choose(G).kind=="play")
+    G.jokers.cards,G.deck.cards={summit},deck
 end
 blind.name,blind.disabled="The Mouth",true
 blind.chips=1
@@ -208,8 +225,24 @@ do
     local final=setmetatable({ante=8},{__index=p})
     local last=evaluation.forecast(final,{green})
     assert(last.now==last.later)
+    local vessel=setmetatable({finish=true,beforeBoss=true,boss="bl_final_vessel",target=300000},{__index=final})
+    local luchador,abstract=joker("j_luchador",0),joker("j_abstract",0)
+    luchador.edition={chips=50}
+    local row={abstract,luchador,green}
+    local released=evaluation.forecast(vessel,row)
+    assert(released.target==100000 and released.now==evaluation.forecast(vessel,{abstract,green}).now)
+    assert(#row==3 and row[2]==luchador and vessel.target==300000)
+    luchador.ability.eternal=true
+    assert(evaluation.forecast(vessel,row).target==300000)
+    assert(evaluation.reroll({boss="bl_final_acorn",owned={j_blueprint=true,j_luchador=true}}))
     -- Photograph doubles during card scoring, before ordinary joker mult.
     local function power(row) return evaluation.roster(row,p,"Pair",17) end
+    local banner=joker("j_banner",0)
+    assert(power({banner,summit})==math.max(power({banner}),power({summit})))
+    assert(power({summit,banner,j})==math.max(power({banner,j}),power({summit,j})))
+    assert(power({banner,summit,burglar})==power({summit,burglar}))
+    local water=setmetatable({beforeBoss=true,boss="bl_water"},{__index=p})
+    assert(evaluation.roster({banner,summit},water)==evaluation.roster({summit},water))
     local baseball=joker("j_baseball",0)
     baseball.config.center.rarity=3
     local uncommon=joker("j_cloud_9",0)
@@ -223,6 +256,19 @@ do
     assert(math.abs((power({photo,j})-power({photo}))-(power({j})-power({})))<0.001)
     local hidden=setmetatable({facing="back"},{__index=function() error("private joker") end})
     assert(power({hidden})==power({}))
+    local heart=setmetatable({inShop=true,beforeBoss=true,boss="bl_final_heart"},{__index=final})
+    local function estimate(profile,row) return evaluation.forecast(profile,row).now end
+    assert(estimate(heart,{j})==estimate(heart,{}))
+    local copies={j,j}
+    assert(estimate(heart,copies)==estimate(final,{j}))
+    assert(copies[1]==j and copies[2]==j)
+    assert(estimate(heart,{abstract,abstract})==estimate(final,{abstract,hidden}))
+    assert(estimate(heart,{photo,chad})<estimate(final,{photo,chad}))
+    local outside=setmetatable({inShop=false},{__index=heart})
+    assert(estimate(outside,{j})==estimate(final,{j}))
+    local main,backup,x,y=evaluation.route(heart,nil,{j,j})
+    local a,b,u,v=evaluation.route(final,nil,{j})
+    assert(main==a and backup==b and x==u and y==v)
 end
 local sly,wily=joker("j_sly",0),joker("j_wily",0)
 sly.ability.type,sly.ability.t_chips="Pair",50
@@ -239,6 +285,10 @@ do
     local old=G.jokers.cards
     G.jokers.cards={luchador}
     blind.name,blind.boss,blind.disabled="The Mouth",true,false
+    assert(market.release(G).card==luchador)
+    luchador.debuff=true
+    assert(not market.release(G))
+    luchador.debuff=false
     assert(market.release(G).card==luchador)
     blind.boss,blind.disabled=nil,true
     G.jokers.cards=old
@@ -264,6 +314,24 @@ g.dollars,g.bankrupt_at=8,0
 assert(market.shop(G,0).card==buffoon)
 G.shop_booster.cards={}
 assert(market.shop(G,0).kind=="leave")
+do
+    local resets=g.round_resets
+    g.round_resets={ante=8,blind_states={Big="Defeated"},blind_choices={Boss="bl_final_acorn"}}
+    local luchador=joker("j_luchador",0)
+    luchador.ability.set,luchador.cost="Joker",5
+    G.shop_jokers.cards={luchador}
+    g.dollars=5
+    assert(market.shop(G,0).kind=="leave")
+    g.round_resets.blind_choices.Boss="bl_final_vessel"
+    assert(market.shop(G,0).card==luchador)
+    local essential=joker("j_joker",100)
+    essential.can_sell_card=function() return true end
+    essential.sell_cost,essential.ability.set=2,"Joker"
+    G.jokers={cards={essential},config={card_limit=1}}
+    assert(market.shop(G,0).kind=="leave")
+    G.jokers={cards={},config={card_limit=5}}
+    g.round_resets,g.dollars,G.shop_jokers.cards=resets,8,{}
+end
 -- A submitted blind cannot repeat while the game is acknowledging the request.
 G.STATES={BLIND_SELECT=2,SELECTING_HAND=1,SHOP=5,ROUND_EVAL=6,MENU=7,GAME_OVER=8}
 G.STATE,G.STATE_COMPLETE=2,true

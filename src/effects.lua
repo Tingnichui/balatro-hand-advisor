@@ -102,6 +102,26 @@ local function score(live, slots, row, pair, advance)
     return result.score, DV.SIM.env.scoring_name, result.dollars.min
 end
 
+-- Change discard counters and joker costs without assuming any replacement cards.
+function effects.afterDiscards(live,times,count)
+    local state={GAME=copy(live.GAME),jokers={cards={},config=live.jokers.config}}
+    local r=copy(live.GAME.current_round)
+    r.discards_left=r.discards_left-times
+    r.discards_used=(r.discards_used or 0)+times
+    state.GAME.current_round=r
+    for i,j in ipairs(live.jokers.cards) do
+        local next=copy(j)
+        next.ability=copy(j.ability)
+        if j.config.center.key=="j_green_joker" and not j.debuff then
+            next.ability.mult=math.max(0,j.ability.mult-times*j.ability.extra.discard_sub)
+        elseif j.config.center.key=="j_ramen" and not j.debuff then
+            next.ability.x_mult=math.max(1,j.ability.x_mult-count*j.ability.extra)
+        end
+        state.jokers.cards[i]=next
+    end
+    return state
+end
+
 -- Only for fully visible, ordinary refills. Never expose unobserved draws to a choice.
 function effects.nextHand(live,move,draw)
     local state
@@ -111,21 +131,7 @@ function effects.nextHand(live,move,draw)
         if not ok then error(r) end
         state=r
     else
-        state={GAME=copy(live.GAME),jokers={cards={},config=live.jokers.config}}
-        local r=copy(live.GAME.current_round)
-        r.discards_left=r.discards_left-1
-        r.discards_used=(r.discards_used or 0)+1
-        state.GAME.current_round=r
-        for i,j in ipairs(live.jokers.cards) do
-            local next=copy(j)
-            next.ability=copy(j.ability)
-            if j.config.center.key=="j_green_joker" and not j.debuff then
-                next.ability.mult=math.max(0,j.ability.mult-j.ability.extra.discard_sub)
-            elseif j.config.center.key=="j_ramen" and not j.debuff then
-                next.ability.x_mult=math.max(1,j.ability.x_mult-#move.slots*j.ability.extra)
-            end
-            state.jokers.cards[i]=next
-        end
+        state=effects.afterDiscards(live,1,#move.slots)
     end
     local cards=rules.remaining(live.hand.cards,move.slots)
     local n=math.min(#move.slots,#draw)

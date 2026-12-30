@@ -26,14 +26,14 @@ assert(n==1)
 if TRACE then
     source,n=source:gsub('log%(p,"request",detail%)','BHA_trace(v,p.count,a,detail,describe) %0')
     assert(n==1)
-    local forecast
+    local forecast,lastBig
     if EVIDENCE then
         -- Reuse the exact forecast that priced the shop, without another evaluation.
         source,n=source:gsub('return {kind="leave",reason="save interest"}',
             'BHA_forecast(p,base,danger) %0')
         assert(n==1,"missing shop forecast hook")
         function BHA_forecast(p,base,danger)
-            forecast={p.ante,p.target,base.now,base.route,danger and 1 or 0}
+            forecast={p.ante,base.target or p.target,base.now,base.route,danger and 1 or 0}
         end
     end
     local entering=true
@@ -51,14 +51,27 @@ if TRACE then
     function BHA_trace(v,id,a,detail,describe)
         local g,k=v.GAME,a.kind
         local c=a.victim or a.card
+        if EVIDENCE and k=="cash" then
+            -- The game resets hands_left during cash-out. Keep public counts only.
+            local r,states=g.current_round,g.round_resets.blind_states or {}
+            lastBig=nil
+            if states.Big=="Defeated" and states.Boss~="Defeated"
+                and (r.hands_played or 0)>0 and (r.hands_left or -1)>=0 then
+                lastBig={ante=g.round_resets.ante,used=r.hands_played,total=r.hands_played+r.hands_left}
+            end
+        end
         if EVIDENCE and v.STATE==v.STATES.SELECTING_HAND then
             print("PUBLIC",id,"hand",g.current_round.hands_left,g.current_round.discards_left,
                 visible(v.hand,true),a.alternative and describe(a.alternative) or "-")
         elseif EVIDENCE and v.STATE==v.STATES.SHOP then
+            if lastBig and lastBig.ante==g.round_resets.ante and (g.round_resets.blind_states or {}).Big=="Defeated" then
+                print("PUBLIC",id,"big",lastBig.ante,lastBig.used,lastBig.total,tostring(lastBig.used*4>=lastBig.total*3))
+            end
             print("PUBLIC",id,"shop",g.current_round.reroll_cost,visible(v.shop_jokers),
                 visible(v.shop_vouchers),visible(v.shop_booster))
             if k=="leave" and forecast then print("PUBLIC",id,"forecast",unpack(forecast)) end
         end
+        if k=="leave" or k=="blind" or k=="skip" then lastBig=nil end
         forecast=nil
         if k=="blind" then entering=true end
         if entering and (k=="play" or k=="discard") then
@@ -146,6 +159,7 @@ G.SETTINGS.tutorial_complete=true
 G.SETTINGS.tutorial_progress={completed_parts={},forced_shop={}}
 local tick=love.timer.getTime
 local clock=0
+local planning=0
 love.timer.getTime=function()return clock end
 local function step()
     local dt=FAST and clock>3 and 0.049 or 0.03
@@ -153,12 +167,14 @@ local function step()
     love.update(dt)
     if FAST and _TESTP.on and _TESTP.job then
         -- Finish the same pure planning coroutine without simulating idle engine frames.
+        local start=tick()
         repeat
             local a,status=_TESTP.job()
             if status~="pending" then
                 _TESTP.plan,_TESTP.reason,_TESTP.job=a,status,nil
             end
         until not _TESTP.job
+        planning=planning+tick()-start
     end
     if not FAST or clock<3 then
         if math.floor(clock*33.3333)%40~=0 then return end
@@ -171,15 +187,19 @@ for i=1,55 do step() end
 G:start_run({seed=SEED,stake=1})
 for i=1,65 do step() end
 love.keypressed("f10")
+planning=0
+local loopStart,advisor=tick(),0
 local maxStep,times=0,{}
 for i=1,180000 do
     local start=tick()
     local probing=not _TESTP.probed
     step()
+    advisor=advisor+(_TESTP.lastStep or 0)
     maxStep=math.max(maxStep,tick()-start)
     if not (probing and _TESTP.probed) then times[#times+1]=_TESTP.lastStep or 0 end
     if not _TESTP.on or _TESTP.clears>=LIMIT then break end
 end
+print("LOOP_SECONDS",tick()-loopStart,advisor,planning)
 local p=_TESTP
 if TRACE then
     for line in fs.lines("advisor-core.tsv") do

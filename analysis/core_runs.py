@@ -54,6 +54,8 @@ def run(case):
             raise RuntimeError("No engine result "+identity)
         run=next(line.split("\t") for line in output.splitlines() if line.startswith("RUN\t"))
         metrics=next(line.split("\t") for line in output.splitlines() if line.startswith("ADVISOR_MS\t"))
+        timing=next(line.split("\t") for line in output.splitlines() if line.startswith("LOOP_SECONDS\t"))
+        loop,advisor,planning=(round(float(value),6) for value in timing[1:])
         passed=("JOKERS\t150\t0" in output and "BOSSES\t28\t0" in output
                 and int(result[4])>0 and not int(result[5]) and result[6] in ("ended","won","target"))
         if result[6]=="won" and int(result[7])!=8:
@@ -62,6 +64,7 @@ def run(case):
                     blind=run[4],score=float(run[5]),target=float(run[6]),money=float(run[7]),
                     cashouts=int(result[2]),actions=int(result[3]),checked=int(result[4]),
                     mismatches=int(result[5]),status=result[6],state=int(result[7]),passed=passed,
+                    loop_s=loop,advisor_update_s=advisor,fast_planning_s=planning,
                     p95=round(float(metrics[2]),3),slowest=round(float(metrics[3]),3))
 
 def timed_run(case):
@@ -91,7 +94,7 @@ def batch(args):
         frozen=Path(folder)/"advisor.lua"
         shutil.copyfile(args.mod,frozen)
         digest=hashlib.sha256(frozen.read_bytes()).hexdigest()
-        report=dict(build=digest,fast=args.fast,seeds=seeds,runs=rows,jobs=args.jobs,
+        report=dict(build=digest,fast=args.fast,seeds=seeds,runs=rows,jobs=args.jobs,holdout=args.holdout,
                     trace=bool(args.trace),evidence=args.evidence)
         if args.trace:
             (args.trace/"build.txt").write_text(digest,encoding="ascii")

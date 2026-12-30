@@ -7,7 +7,7 @@ from statistics import median
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from summarize import summarize
+from summarize import acceptance_batch, summarize
 
 
 def replay(path, row):
@@ -26,6 +26,14 @@ def replay(path, row):
                 raise ValueError(f"{path}: invalid forecast at {index}")
             forecasts[index] = dict(ante=int(ante),target=float(target),power=float(power),
                                     route=route,danger=danger=="1")
+        elif event=="PUBLIC" and v[1]=="big":
+            index, _, ante, used, total, high = v
+            r = rounds[-1]
+            expected = str(4*len(r["plays"])>=3*r["hands"]).lower()
+            if (r["blind"]!="Big Blind" or r["result"]!="won" or int(ante)!=r["ante"]
+                    or int(used)!=len(r["plays"]) or int(total)!=r["hands"] or high!=expected):
+                raise ValueError(f"{path}: inconsistent big blind counts at {index}")
+            r["pressure"] = high=="true"
         elif event == "ROUND":
             _, ante, blind, target, cash, plays, drops, jokers = v
             rounds.append(dict(ante=int(ante), blind=blind, target=float(target),
@@ -53,6 +61,11 @@ def replay(path, row):
                 rounds[-1].update(result="won", score=float(score))
             if kind == "discard" and index in confirmed:
                 rounds[-1]["discarded"] += 1
+            if kind=="play" and index in confirmed:
+                r = rounds[-1]
+                if r["hands"]-len(r["plays"])==2:
+                    r["two_left"] = dict(step=action, discards=r["drops"]-r["discarded"],
+                                         need=r["target"]-float(score),detail=detail)
         elif event == "POINTS":
             points, name = v
             hands[name] += 1
@@ -83,6 +96,13 @@ def compare(before, after):
 def check_build(data, folder):
     if (folder/"build.txt").read_text(encoding="ascii").strip() != data["build"]:
         raise ValueError("Trace directory and report have different builds")
+
+
+def late_pressure(prev, current):
+    if (prev and 6<=current["ante"]<=8 and prev["ante"]==current["ante"]
+            and prev["blind"]=="Big Blind" and prev["hands"]>0
+            and current["blind"] not in ("Small Blind","Big Blind")):
+        return 4*len(prev["plays"])>=3*prev["hands"]
 
 
 def trace_diff(previous, data, before, after):
@@ -131,15 +151,25 @@ def report(data, traces, previous=None, before_traces=None):
         raise ValueError("--before-traces requires --before")
     totals, passed = summarize(data)
     n = len(data["seeds"])
+    verdict = ("验收通过" if passed else "验收未通过") if acceptance_batch(data) else "诊断批次，不作胜率验收"
     output = [f"# 白注红牌组复盘 · {data['build'][:12]}", "",
               f"共 {n} 局，通关 {totals['won']} 局，落败 {totals['ended']} 局，"
               f"其余 {n-totals['won']-totals['ended']} 局。核分 {totals['checked']} 手，"
-              f"越界 {totals['errors']} 手。验收{'通过' if passed else '未通过'}。", ""]
+              f"越界 {totals['errors']} 手。{verdict}。", ""]
     if "elapsed_s" in data and data["runs"]:
         times = sorted(r["elapsed_s"] for r in data["runs"])
         output += [f"{data['jobs']} 个工作线程，已返回 {len(times)}/{n} 局，"
                    f"批次墙钟 {data['elapsed_s']:.2f} 秒，单局中位数 {median(times):.2f} 秒，"
                    f"P95 {times[ceil(.95*len(times))-1]:.2f} 秒（含启动、退出和异常局）。", ""]
+        rows = [r for r in data["runs"] if "loop_s" in r]
+        if rows:
+            loop = sum(r["loop_s"] for r in rows)
+            update = sum(r["advisor_update_s"] for r in rows)
+            planning = sum(r["fast_planning_s"] for r in rows)
+            outside = sum(r["elapsed_s"] for r in rows)-loop
+            output += [f"分段计时覆盖 {len(rows)} 局。按进程累计，主循环外 {outside:.2f} 秒，"
+                       f"助手更新 {update:.2f} 秒，快速模式追加推演 {planning:.2f} 秒，"
+                       f"循环其余部分 {loop-update-planning:.2f} 秒。并行时不能与批次墙钟直接比较。",""]
     if previous:
         changes = compare(previous, data)
         flips = changes["ended","won"] + changes["won","ended"]
@@ -152,6 +182,8 @@ def report(data, traces, previous=None, before_traces=None):
     antes, bosses, styles = (defaultdict(Counter) for _ in range(3))
     spend, failures, issues = Counter(), [], []
     forecasts, surprises, observed = defaultdict(Counter), [], 0
+    late = defaultdict(Counter)
+    recorded = Counter()
     for row in sorted(data["runs"], key=lambda r:r["seed"]):
         seed, status = row["seed"], row["status"]
         if not row["passed"] or status not in ("won","ended"):
@@ -161,12 +193,17 @@ def report(data, traces, previous=None, before_traces=None):
         rounds, hands, costs = replay(traces / (seed+".tsv"), row)
         spend.update(costs)
         styles[hands.most_common(1)[0][0] if hands else "未知"][status] += 1
-        for r in rounds:
+        for i,r in enumerate(rounds):
             observed += 1
+            if r["blind"]=="Big Blind" and r["result"]=="won":
+                recorded[r.get("pressure")] += 1
             f = r.get("forecast")
             if f and r["result"] in ("won","ended"):
                 ratio = f["power"]/f["target"]
                 forecasts[f["danger"]][r["result"]] += 1
+                pressure = late_pressure(rounds[i-1] if i else None,r)
+                if pressure is not None:
+                    late[f["danger"],pressure][r["result"]] += 1
                 if r["result"]=="ended" and ratio>=1.1:
                     surprises.append(f"- {seed} · 底注 {r['ante']} {r['blind']} · {f['route']} · "
                                      f"预测 {ratio:.1%} · 实得 {r['score']/r['target']:.1%} · "
@@ -189,6 +226,9 @@ def report(data, traces, previous=None, before_traces=None):
         output += ["## 异常与核分问题", "", *issues, ""]
     if data.get("evidence") or forecasts:
         matched = sum(c.total() for c in forecasts.values())
+        if recorded[True]+recorded[False]:
+            output += [f"商店大盲记录与实际出牌相符 {recorded[True]+recorded[False]}/{recorded.total()} 关，"
+                       f"其中用掉至少 75% 出牌次数 {recorded[True]} 关。",""]
         output += ["## 离店预测与下一关", "",
                    f"终局记录中 {observed} 关，匹配 {matched} 关。首关、缺记录、跳关、重掷 Boss 或目标变化等不匹配。"
                    "预警取商店实际风险判断，战力比值不代表概率。", "",
@@ -196,6 +236,13 @@ def report(data, traces, previous=None, before_traces=None):
         for flag,label in ((False,"未预警"),(True,"已预警")):
             c = forecasts[flag]
             output.append(f"| {label} | {c['won']} | {c['ended']} |")
+        if late:
+            output += ["","底注 6～8 同底注大盲直接进入 Boss 且匹配离店预测。按大盲出牌次数占比列出落败数 / 遭遇数。","",
+                       "| 离店判断 | 大盲使用 ≥75% | 大盲使用 <75% |","|---|---:|---:|"]
+            for flag,label in ((False,"未预警"),(True,"已预警")):
+                cells = [late[flag,used] for used in (True,False)]
+                output.append(f"| {label} | " + " | ".join(
+                    f"{c['ended']}/{c.total()}" if c else "—" for c in cells) + " |")
         output += ["",f"预测战力达到目标 110% 仍落败 {len(surprises)} 关。", "", *surprises, ""]
     output += ["以下统计只含正常结束的对局。主力牌型取全局计分次数最多的一种，"
                "仅用于分组。消费按已确认交易的标价累计，不抵扣卖牌收入。", "",

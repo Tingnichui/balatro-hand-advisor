@@ -234,7 +234,7 @@ function tactics.choose(live, tick, worlds, sample)
         return lock
     end
     -- Activate Mystic Summit without breaking the scoring hand.
-    if summit and not protectDrops and not next(forced) and best.hi<need
+    if summit and not next(forced) and best.hi<need
         and round.discards_left>0 and #live.deck.cards>=round.discards_left and blind~="The Hook" then
         local keep={}
         for _,i in ipairs(best.slots) do keep[i]=true end
@@ -244,7 +244,19 @@ function tactics.choose(live, tick, worlds, sample)
                 and c.ability.effect~="Gold Card" then spare[#spare+1]=i end
         end
         local count=serpent and 3 or 1
-        if #spare>=count then
+        local activate=not protectDrops
+        if protectDrops and #spare>=count and best.score*round.hands_left<need
+            and #live.deck.cards>count*round.discards_left then
+            -- Price Summit against Banner and Green Joker on the same visible hand.
+            -- No refill bonus. Reconsider after each actual discard.
+            local spent=count*round.discards_left
+            local probe=effects.afterDiscards(live,round.discards_left,spent)
+            probe.deck={cards={}}
+            for i=1,#live.deck.cards-spent do probe.deck.cards[i]=true end
+            setmetatable(probe,{__index=live})
+            activate=effects.preview(probe,best.slots,nil,tick).lo>best.hi
+        end
+        if activate and #spare>=count then
             table.sort(spare,function(a,b)
                 if cards[a].base.id==cards[b].base.id then return a<b end
                 return cards[a].base.id<cards[b].base.id

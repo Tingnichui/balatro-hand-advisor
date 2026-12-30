@@ -28,5 +28,28 @@ assert(output[7]:match("^PUBLIC\t3\tforecast\t1\t300\t"))
 EVIDENCE=false
 BHA_trace(v,4,{kind="leave"},"leave")
 assert(#output==9 and output[9]:match("^ACTION"))
+EVIDENCE=true
+local g=v.GAME
+for _,pair in ipairs({{2,4},{3,4},{4,4},{5,7},{6,7}}) do
+    v.STATE=3
+    g.round_resets.blind_states={Big="Defeated"}
+    g.current_round.hands_played,g.current_round.hands_left=pair[1],pair[2]-pair[1]
+    BHA_trace(v,5,{kind="cash"},"cash")
+    v.STATE,g.current_round.hands_left=2,4
+    BHA_trace(v,6,{kind="leave"},"leave")
+    assert(output[#output-2]==table.concat({"PUBLIC",6,"big",1,pair[1],pair[2],tostring(pair[1]*4>=pair[2]*3)},"\t"))
+    local n=#output
+    BHA_trace(v,7,{kind="roll"},"roll")
+    assert(#output==n+2)
+end
+for _,states in ipairs({{Big="Skipped"},{Big="Defeated",Boss="Defeated"},{Big="Defeated"}}) do
+    v.STATE,g.round_resets.blind_states=3,states
+    BHA_trace(v,8,{kind="cash"},"cash")
+    if not states.Boss and states.Big=="Defeated" then g.round_resets.ante=2 end
+    local n=#output
+    v.STATE=2
+    BHA_trace(v,9,{kind="leave"},"leave")
+    assert(#output==n+2)
+end
 print=original
 print("PASS: optional public trace, masked cards and shop offers")

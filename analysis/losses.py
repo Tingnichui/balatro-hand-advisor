@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from replay import check_build, replay
+from replay import check_build, late_pressure, replay
 from summarize import summarize
 
 
@@ -33,17 +33,39 @@ def risk(rows):
     return f"{lost}/{len(rows)} ({lost/len(rows):.1%})" if rows else "—"
 
 
+def coverage(rounds):
+    counts = Counter()
+    for r in rounds:
+        counts["plays"] += len(r["plays"])
+        move = r.get("two_left")
+        if not move:
+            continue
+        counts["two"] += 1
+        if move["discards"]!=0:
+            continue
+        counts["zero"] += 1
+        if r["blind"] not in ("Big Blind","Small Blind"):
+            continue
+        counts["normal"] += 1
+        if " two hands " in move["detail"]:
+            counts["search"] += 1
+    return counts
+
+
 def review(pairs):
     seen, builds, costs = set(), set(), Counter()
     losses, bosses, sources = [], [], []
+    scans,late = [],[]
     for path,folder in pairs:
         sources.append(path.name)
+        scanned = Counter()
         for build,fast,seed,rounds,spend in cohort(path,folder):
             if seed in seen:
                 raise ValueError(f"Repeated seed {seed}")
             seen.add(seed)
             builds.add((build,fast))
             costs.update(spend)
+            scanned.update(coverage(rounds))
             for i,r in enumerate(rounds):
                 prev = rounds[i-1] if i else None
                 if r["result"]=="ended":
@@ -51,6 +73,10 @@ def review(pairs):
                 if (prev and prev["ante"]==r["ante"] and prev["blind"]=="Big Blind"
                         and r["blind"] not in ("Big Blind","Small Blind")):
                     bosses.append((r,len(prev["plays"])>=prev["hands"]))
+                    pressure = late_pressure(prev,r)
+                    if pressure is not None:
+                        late.append((r,pressure))
+        scans.append((path.stem,scanned))
     if len(builds)!=1:
         raise ValueError("Expected one build and speed mode")
     build,_ = builds.pop()
@@ -73,6 +99,21 @@ def review(pairs):
         groups = [risk([r for r,used in bosses if (ante is None or r["ante"]==ante) and used==flag])
                   for flag in (True,False)]
         out.append(f"| {ante or '合计'} | {groups[0]} | {groups[1]} |")
+    out += ["","## 后期 Boss 与大盲消耗","",
+            "按上关已用出牌次数是否达到入关次数的四分之三分组。只统计同底注大盲直接接 Boss。"
+            "每格为 Boss 落败数 / 遭遇数，包含主动刷成长的局面。","",
+            "| 底注 | 大盲使用 ≥75% | 大盲使用 <75% |","|---|---:|---:|"]
+    for ante in (6,7,8,None):
+        groups = [risk([r for r,used in late if (ante is None or r["ante"]==ante) and used==flag])
+                  for flag in (True,False)]
+        out.append(f"| {ante or '合计'} | {groups[0]} | {groups[1]} |")
+    out += ["","## 同分换牌的历史覆盖范围","",
+            "从入关次数扣除先前结算手数及已确认弃牌。各列逐步筛选，最后一列要求操作描述含 "
+            "`two hands`。历史日志未记录当时全部候选、剩余牌堆张数或关内次数变化，不能确认实际触发。","",
+            "| 批次 | 出牌 | 剩两手 | 且零弃 | 且小盲或大盲 | 且标注续手搜索 |",
+            "|---|---:|---:|---:|---:|---:|"]
+    for name,c in scans:
+        out.append(f"| {name} | {c['plays']} | {c['two']} | {c['zero']} | {c['normal']} | {c['search']} |")
     out += ["","## 已确认消费","",
             "全部对局按标价统计，不抵扣卖牌收入。未记录放弃的商品，不能估算刷新净收益。","",
             " · ".join(f"{k} ${costs[k]:g} ({costs[k]/costs.total():.1%})" for k in sorted(costs))

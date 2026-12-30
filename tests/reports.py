@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
 from replay import compare, replay, report
 from summarize import summarize
-from losses import review
+from losses import coverage, review
 from core_runs import timed_run
 from refresh import candidate
 
@@ -23,6 +23,26 @@ def batch(n=100):
 
 
 class Reports(unittest.TestCase):
+    def test_two_hand_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/"0.tsv"
+            text = ("ROUND\t1\t6\tBig Blind\t600\t7\t3\t1\t\n"
+                    "ACTION\t1\tplay\t7\t0\t0\t-\tPair\tplay\nPOINTS\t100\tPair\n"
+                    "ACTION\t2\tdiscard\t7\t0\t100\t-\t-\tdiscard\n"
+                    "ACTION\t3\tplay\t7\t0\t100\t-\tPair\tplay 1,2 two hands  200-200 Big Blind\n"
+                    "POINTS\t200\tPair\nACK\t1\nACK\t2\nACK\t3\n")
+            for remove,expected in (("",5),("ACK\t3\n",1),("ACK\t2\n",2),("two hands",4)):
+                path.write_text(text.replace(remove,""))
+                rounds,_,_ = replay(path,dict(status="target",actions=3))
+                counts = coverage(rounds)
+                self.assertEqual(len(counts),expected)
+                self.assertEqual(counts["plays"],2)
+                if not remove:
+                    self.assertEqual(rounds[0]["two_left"]["need"],500)
+                    self.assertEqual(counts["search"],1)
+                    rounds[0]["blind"]="The Eye"
+                    self.assertEqual(coverage(rounds)["normal"],0)
+
     def test_candidate_scope(self):
         root = Path(__file__).resolve().parents[1]/"src"
         source = "\n".join((root/f"{name}.lua").read_text(encoding="utf8") for name in ("future","tactics"))
@@ -54,8 +74,28 @@ class Reports(unittest.TestCase):
                     "ACK\t1\nACK\t2\nACK\t3\n")
             path.write_text(text)
             result = report(data,folder)
+            self.assertIn("诊断批次",result)
             self.assertIn("预测 120.0% · 实得 90.0% · 未预警",result)
             self.assertIn("| 未预警 | 0 | 1 |",result)
+            early = ("ROUND\t1\t6\tBig Blind\t450\t4\t1\t0\t\n"
+                     "ACTION\t1\tplay\t4\t0\t0\t-\tPair\tplay\nPOINTS\t460\tPair\n"
+                     "ACTION\t2\tcash\t4\t0\t460\t-\t-\tcash\nACK\t1\nACK\t2\n")
+            later = []
+            for line in text.splitlines():
+                fields = line.split("\t")
+                if fields[0]!="POINTS":
+                    fields[1] = str(int(fields[1])+2)
+                later.append("\t".join(fields))
+            path.write_text(early+"\n".join(later)+"\n")
+            data["runs"][0].update(actions=5,cashouts=1)
+            self.assertIn("| 未预警 | 1/1 | — |",report(data,folder))
+            counts = "PUBLIC\t3\tbig\t6\t1\t1\ttrue\n"
+            path.write_text(early+counts+"\n".join(later)+"\n")
+            self.assertIn("相符 1/1 关",report(data,folder))
+            path.write_text(early+counts.replace("true","false")+"\n".join(later)+"\n")
+            with self.assertRaises(ValueError):
+                report(data,folder)
+            data["runs"][0].update(actions=3,cashouts=0)
             for original,replacement in (("ACK\t1\n",""),("ACK\t2\n",""),("blind","skip"),
                                          ("blind","reroll_boss"),("600","900"),("forecast\t6","forecast\t5")):
                 path.write_text(text.replace(original,replacement,1))
@@ -89,11 +129,19 @@ class Reports(unittest.TestCase):
                 return report(after,new,before,old)
             self.assertIn("任一字段不同 0 局",render())
             self.assertIn("P95 3.00",render())
+            after["runs"][0].update(loop_s=2,advisor_update_s=0.25,fast_planning_s=0.5)
+            self.assertIn("主循环外 1.00 秒，助手更新 0.25 秒，快速模式追加推演 0.50 秒，循环其余部分 1.25 秒",render())
             path = old/"report.json"
             path.write_text(json.dumps(before))
             result = review([(path,old)])
             self.assertIn("1/1 (100.0%)",result)
             self.assertIn("| 5 / 5 |",result)
+            late = text.replace("\t1\tBig Blind","\t7\tBig Blind").replace("\t1\tThe Eye","\t7\tThe Eye")
+            (old/"0.tsv").write_text(late)
+            self.assertIn("| 7 | 1/1 (100.0%) | — |",review([(path,old)]).split("## 后期 Boss")[1])
+            (old/"0.tsv").write_text(late.replace("\t4\t1\t4\t","\t4\t2\t4\t"))
+            self.assertIn("| 7 | — | 1/1 (100.0%) |",review([(path,old)]).split("## 后期 Boss")[1])
+            (old/"0.tsv").write_text(text)
             with self.assertRaises(ValueError):
                 review([(path,old),(path,old)])
             (new/"0.tsv").write_text(text.replace("play 1,2","play 2,3"))
@@ -113,6 +161,8 @@ class Reports(unittest.TestCase):
         for n in (20, 100):
             data = batch(n)
             self.assertTrue(summarize(data)[1])
+            self.assertFalse(summarize(dict(data,holdout=None))[1])
+            self.assertTrue(summarize(dict(data,holdout="fixed.txt"))[1])
             for invalid in (dict(state=4),dict(checked=0),dict(mismatches=1),dict(stake=2)):
                 changed = batch(n)
                 changed["runs"][1].update(invalid)

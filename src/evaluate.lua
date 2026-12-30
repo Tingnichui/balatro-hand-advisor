@@ -36,6 +36,7 @@ function eval.profile(v)
     local big=states.Small=="Defeated" or states.Small=="Skipped"
     local scale=beforeBoss and (boss and boss.mult or 2) or (big and 1.5 or 1)
     p.beforeBoss=beforeBoss
+    p.inShop=v.STATE==v.STATES.SHOP
     p.finish=p.ante>=8 and beforeBoss
     p.target=get_blind_amount and get_blind_amount(p.ante)*scale or (v.GAME.blind and v.GAME.blind.chips or 0)
     p.normalTurns=resets.hands or 4
@@ -59,9 +60,7 @@ local lines={
 }
 -- Compare the same candidate row across hands. Played counts are a weak
 -- preference so a new joker or several levels can change the main hand.
-function eval.route(p,upgrade,row,horizon)
-    local best,backup,score,second=nil,nil,-1,-1
-    row=row or p.row
+local function addRoutes(p,upgrade,row,horizon,totals)
     local owned={}
     for _,j in ipairs(row) do
         if j.facing~="back" then owned[key(j)]=true end
@@ -76,6 +75,32 @@ function eval.route(p,upgrade,row,horizon)
             elseif name=="Two Pair" and owned.j_trousers then chance=0.83 end
             chance=math.min(1,chance+math.min(0.15,h.played*0.015))
             local value=eval.roster(row,p,name,extra,upgrade,horizon,owned)*chance
+            totals[name]=(totals[name] or 0)+value
+        end
+    end
+end
+
+function eval.route(p,upgrade,row,horizon)
+    row=row or p.row
+    local totals,count={},1
+    if p.inShop and p.beforeBoss and p.boss=="bl_final_heart" and #row>0 then
+        -- Both routes lose the same joker. A disabled joker still occupies its slot.
+        local probe,disabled={},{facing="back"}
+        for i,j in ipairs(row) do probe[i]=j end
+        count=#row
+        for i,j in ipairs(row) do
+            probe[i]=disabled
+            addRoutes(p,upgrade,probe,horizon,totals)
+            probe[i]=j
+        end
+    else
+        addRoutes(p,upgrade,row,horizon,totals)
+    end
+    local best,backup,score,second=nil,nil,-1,-1
+    for _,line in ipairs(lines) do
+        local name=line[1]
+        if totals[name] then
+            local value=totals[name]/count
             if value>score then
                 backup,second,best,score=best,score,name,value
             elseif value>second then backup,second=name,value end
@@ -85,6 +110,20 @@ function eval.route(p,upgrade,row,horizon)
 end
 
 function eval.forecast(p,row)
+    -- Selling Luchador reduces Violet Vessel from x6 to x2. Price the row
+    -- left after the sale, including its smaller Abstract/Stencil count.
+    local target=p.target
+    if p.finish and p.boss=="bl_final_vessel" then
+        for i,j in ipairs(row) do
+            if j.facing~="back" and key(j)=="j_luchador" and not j.ability.eternal then
+                local retained={}
+                for n,c in ipairs(row) do if n~=i then retained[#retained+1]=c end end
+                row=retained
+                target=target/3
+                break
+            end
+        end
+    end
     local route,backup,now,second=eval.route(p,nil,row)
     if p.beforeBoss and p.boss=="bl_eye" then now=(now+second)/2 end
     local later=now*p.turns
@@ -93,7 +132,7 @@ function eval.forecast(p,row)
         local _,_,power=eval.route(nextBlind,nil,row,p.beforeBoss and 3 or 6)
         later=power*p.normalTurns
     end
-    return {route=route,backup=backup,now=now*p.turns,later=later}
+    return {route=route,backup=backup,now=now*p.turns,later=later,target=target}
 end
 
 function eval.planet(p,name)
@@ -177,6 +216,7 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
     local cardMult,added=1.5^((p.steel or 0)*repeats/7),0
     local boss=p.beforeBoss and p.boss
     local uncommons,burglar=0,false
+    local banner,summit=0,0
     for _,j in ipairs(row) do
         if j.facing~="back" and j.config.center.rarity==2 then uncommons=uncommons+1 end
         if j.facing~="back" and key(j)=="j_burglar" then burglar=true end
@@ -185,7 +225,8 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
         local k,a="",{}
         if j.facing~="back" then k,a=key(j),j.ability end
         local plus,base,factor=0,0,math.max(1,a.x_mult or 1)
-        if k=="j_banner" then base=(burglar or p.beforeBoss and p.boss=="bl_water") and 0 or 25*p.discards
+        if k=="j_banner" then
+            if not burglar and boss~="bl_water" then banner=banner+25*p.discards end
         elseif k=="j_burglar" then factor=1+3/math.max(p.turns,1)
         elseif k=="j_stencil" then factor=math.max(1,6-#row)
         elseif k=="j_raised_fist" then plus=9
@@ -201,7 +242,7 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
         elseif k=="j_abstract" then plus=3*#row
         elseif k=="j_half" then plus=short and 20 or 0
         elseif k=="j_misprint" then plus=10
-        elseif k=="j_mystic_summit" then plus=15
+        elseif k=="j_mystic_summit" then summit=summit+15
         elseif k=="j_gros_michel" then plus=15
         elseif k=="j_supernova" then plus=(h.played or 0)+1+horizon
         elseif k=="j_smiley" or k=="j_even_steven" or k=="j_fibonacci" then plus=8
@@ -246,7 +287,9 @@ function eval.roster(row,p,name,extra,upgrade,horizon,owned)
         added=added+plus+(e.mult or 0)
         x=x*factor*(e.x_mult or 1)
     end
-    return math.max(1,chips*(mult*cardMult+added)*x)
+    -- Banner needs unused discards. Mystic Summit needs none left.
+    local total=mult*cardMult+added
+    return math.max(1,math.max((chips+banner)*total,chips*(total+summit))*x)
 end
 
 function eval.danger(p)
@@ -266,7 +309,7 @@ end
 -- Only spend the reserve on Leaf/Acorn when the build depends on their effects.
 function eval.reroll(p)
     local row=p.owned
-    if row.j_luchador then return false end
+    if row.j_luchador and p.boss~="bl_final_acorn" then return false end
     if p.boss=="bl_final_leaf" then
         return row.j_photograph or row.j_ancient or row.j_baron or p.enhanced>=10
     end
