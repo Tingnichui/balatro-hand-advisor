@@ -61,7 +61,7 @@ for name in ['LICENSE','lovely.toml','NOTICE.md','build.py','docs/ARCHITECTURE.m
              'analysis/core_case.lua','analysis/heart.py','analysis/late_shops.py','analysis/growth.py','analysis/losses.py','analysis/refresh.py','analysis/shortlist.lua','analysis/decision_audit.lua',
              'tests/fixture.lua','tests/decision.lua','tests/observer.lua','tests/rollout.lua',
              'tests/core.py','tests/performance.lua','tests/parity.lua','tests/trace.lua','tests/continuation.lua',
-             'tests/strategy.lua','tests/reports.py']+holdouts+['src/'+n+'.lua' for n in sources]:
+             'tests/strategy.lua','tests/panel.lua','tests/reports.py']+holdouts+['src/'+n+'.lua' for n in sources]:
     files[name]=(root/name).read_text(encoding='utf-8-sig')
 files['README.md']=(root/'README.md').read_text(encoding='utf8')
 for name in ('Init','Engine','Utils','Jokers/_Vanilla'):

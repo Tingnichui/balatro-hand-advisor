@@ -226,6 +226,8 @@ local function update(v,p,dt)
         end
         p.targets=nil
     end
+    -- Resume manual suggestions in the same hand after stopping the pilot.
+    if view and not p.on and p.reason=="manual" then p.reason=nil end
     if view then
         if v.GAME.blind.block_play then return end
         if not p.plan and not p.reason then

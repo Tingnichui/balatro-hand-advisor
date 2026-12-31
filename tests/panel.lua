@@ -1,36 +1,65 @@
--- Exercise the single-line HUD without starting a game.
+-- Standalone LuaJIT test. Track the objects drawn without creating a window.
 local panel=require("src.panel")
-local w,h,lines,baseline,depth
+local depth,marked,text,lines
 local function noop() end
+local face={getHeight=function() return 16 end,getWidth=function(_,s) return #s*8 end}
 love={graphics={
-    getWidth=function() return w end, getHeight=function() return h end,
-    newFont=function(_,px)
-        return {getHeight=function() return px end,
-            getWidth=function(_,s) return #s*px/2 end}
-    end,
-    push=function() depth=depth+1 end, pop=function() depth=depth-1 end,
-    translate=function(x,y) assert(x>=0 and y>=0) end,
-    scale=function(x,y) assert(x==y and x>0 and x<=1) end,
-    origin=noop,setScissor=noop,setFont=noop,setColor=noop,
-    rectangle=function(_,x,y,width,height) assert(width>0 and height>0) end,
-    print=function(s,x,y)
-        assert(not baseline or baseline==y)
-        baseline=y
-        lines[#lines+1]=s
-    end
+    getWidth=function() return 1280 end, getHeight=function() return 720 end,
+    newFont=function() return face end, getFont=function() return face end,
+    push=function() depth=depth+1 end, pop=function() depth=depth-1 assert(depth>=0) end,
+    translate=noop,scale=noop,origin=noop,setScissor=noop,setFont=noop,setColor=noop,
+    rectangle=noop,setLineWidth=noop,
+    line=function(...) lines[#lines+1]=select("#",...) end,
+    print=function(s) text[#text+1]=s end
 }}
-local function check(state,expected)
-    lines,baseline,depth={},nil,0
-    panel.draw(state)
-    assert(depth==0 and table.concat(lines,"|")==expected,table.concat(lines,"|"))
+function prep_draw(obj)
+    love.graphics.push()
+    marked[#marked+1]=obj.id
 end
-for _,height in ipairs({540,720,1080,1440,2160}) do
-    h,w=height,height*16/9
-    check({},"助手待命|F10|自动")
-    check({on=true,job=true},"自动运行中|F10|停止")
-    check({job=true},"计算中…")
-    check({plan={kind="play",slots={1,3,4,5,8},score=1280}},"出牌  ①③④⑤⑧|预计 1,280")
-    check({plan={kind="discard",slots={2,11},hits=4,cases=16,reason="sampled"}},"弃牌  ②[11]|抽样  命中 4/16")
-    check({reason="won"},"已通关")
+local function target(id,action)
+    return {id=id,config={button=action},VT={w=2,h=3},translate_container=noop}
 end
-print("PASS: HUD states and single-line layout")
+local hand={target("1"),target("2"),target("3")}
+local v={STATE_COMPLETE=true,hand={cards=hand},jokers={cards={target("A"),target("B")}},
+    buttons={get_UIE_by_ID=function(_,id) return target(id) end},
+    shop={UIRoot={children={target("refresh","reroll_shop")}}},
+    booster_pack={UIRoot={children={target("skip","skip_booster")}}}}
+local function check(p,ids,labels)
+    depth,marked,text,lines=0,{},{},{}
+    panel.draw(p,v)
+    assert(depth==0)
+    assert(table.concat(marked,",")==ids,table.concat(marked,","))
+    assert(table.concat(text,"|")== (labels or ""),table.concat(text,"|"))
+end
+local play={plan={kind="play",slots={1,3},name="High Card",score=16}}
+check({},"","助手待命|F10|自动")
+check({job=true},"","计算中…|F10|自动")
+check(play,"1,3,play_button","出牌 · 高牌|预计 16 分")
+hand[1].highlighted=true
+check(play,"1,3,play_button","出牌 · 高牌|预计 16 分")
+assert(lines[3]==6) -- checkmark
+hand[2].highlighted=true
+check(play,"1,2,3","出牌 · 高牌|预计 16 分")
+hand[1].highlighted,hand[2].highlighted=false,false
+check({plan={kind="discard",slots={2}}},"2,discard_button","弃牌|1 张")
+check({plan={kind="order",area="jokers",slots={1,2}}},"A,B","互换|互换|互换")
+check({plan={kind="sell",victim=target("old"),card=target("new")}},"old","出售|出售")
+check({plan={kind="use",card=target("tarot"),slots={2}}},"2,tarot","使用|使用")
+for kind,label in pairs({buy="购买",pack="开包",release="出售",voucher="兑换",take="选取"}) do
+    check({plan={kind=kind,card=target("item")}},"item",label.."|"..label)
+end
+check({reason="manual",plan={kind="roll"}},"refresh","刷新商店")
+check({plan={kind="skip_pack"}},"skip","跳过卡包")
+for kind,label in pairs({cash="结算",leave="下一回合",blind="选择盲注",skip="跳过盲注",reroll_boss="重掷 Boss"}) do
+    check({plan={kind=kind,button=target(kind)}},kind,label)
+end
+check({plan={kind="play",slots={2},name="Pair",lo=50,hi=80}},"2,play_button","出牌 · 对子|预计 50–80 分")
+v.OVERLAY_MENU=true
+check(play,"")
+v.OVERLAY_MENU=nil
+v.CONTROLLER={dragging={target=hand[1]}}
+check(play,"")
+v.CONTROLLER=nil
+check({on=true,plan=play.plan},"","自动运行中|F10|停止")
+check({plan={kind="review"}},"","请手动操作")
+print("PASS: manual targets, selection feedback, automatic and hidden states")
