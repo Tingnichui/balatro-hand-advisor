@@ -28,6 +28,8 @@ if TRACE then
     assert(n==1)
     local forecast,lastBig,review
     if EVIDENCE then
+        source,n=source:gsub('farm.reason="build growth"','farm.cover=insurance.lo %0')
+        assert(n==1,"missing growth comparison hook")
         -- Capture the last completed evaluation, even when the pilot pauses before requesting.
         source,n=source:gsub('if best then%s+best.reason=key%(best.card%)',
             'BHA_review(v,p,reserve,upgrade,value,top,bank) %0')
@@ -35,7 +37,7 @@ if TRACE then
         function BHA_review(v,p,reserve,upgrade,value,top,bank)
             review=nil
             local heart=p.ante==8 and p.boss=="bl_final_heart"
-            if not heart and not (LATE_SHOPS and p.ante>=6) then return end
+            if not heart and not (SHOP_FROM and SHOP_FROM>0 and p.ante>=SHOP_FROM) then return end
             local market,eval=_CORE["src.market"],_CORE["src.evaluate"]
             local function key(c) return c.config.center.key end
             local held={}
@@ -50,7 +52,7 @@ if TRACE then
                 local near=eval.forecast(p,row)
                 if not heart then
                     review[#review+1]={"trade",offer,slot,cash,reason,gain,math.floor(near.now),
-                        near.route,near.backup,near.target,p.ante,p.boss,p.reserve}
+                        near.route,near.backup,near.target,p.ante,p.boss,p.reserve,math.floor(near.later),p.nextTarget}
                     return
                 end
                 local boss=setmetatable({beforeBoss=true,inShop=false,cash=cash},{__index=p})
@@ -130,6 +132,11 @@ if TRACE then
             end
         end
         if EVIDENCE and v.STATE==v.STATES.SELECTING_HAND then
+            if a.cover and a.alternative then
+                local win=a.alternative
+                print("PUBLIC",id,"growth",g.blind.chips-g.chips,a.lo,a.cover,win.lo,
+                    win.name,table.concat(win.slots,","),win.cash,g.hands[a.name].played)
+            end
             if g.blind.name=="Crimson Heart" then
                 local off={}
                 for i,j in ipairs(v.jokers.cards) do

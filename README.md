@@ -6,7 +6,7 @@ Windows Steam 单人原版的实验性助手。默认只显示建议，F10 开�
 
 在源码仓库中先读[当前路线与会话交接](https://github.com/Tingnichui/balatro-hand-advisor/blob/main/docs/PLAN.md)，再查[实战与性能记录](https://github.com/Tingnichui/balatro-hand-advisor/blob/main/docs/PLAYTEST.md)和[模块边界](docs/ARCHITECTURE.md)。当前维护独立核心。仓库中的 `local-setup.ps1` 仍指向历史版本 v0.37.0-alpha，安装新核心请按下文操作。
 
-源码仓库的本地交接文件为 `docs/PLAN.md` 和 `docs/PLAYTEST.md`，未随 ZIP 打包。当前开发版 `066b10bf1de2` 调整了最终 Boss 前的购物估值与绯红之心下的弃牌保护。白注红牌组独立百局 49 胜，核分 4,211 手零越界，未达 50 胜验收线。上一版（山峰版）白注红牌组固定回归 50/100，独立新种子 47/100，后者未达到单批 50 胜的验收线。两组都只能再用于回归。
+源码仓库的本地交接文件为 `docs/PLAN.md` 和 `docs/PLAYTEST.md`，未随 ZIP 打包。当前开发核心 `066b10bf1de2` 在白注红牌组独立百局 49 胜，未达 50 胜验收线。超新星候选 `b5b08c585a8a` 固定组 51 胜，独立组 47 胜。后续配对发现 3 局胜转负，已撤回候选。两组今后只用于回归。
 
 ## 构建与安装
 
@@ -99,6 +99,8 @@ python -B analysis/replay.py "$run.json" $run "$run.md" --before analysis/summit
 底注 8 遇到绯红之心时，`--evidence` 还会记录公开小丑状态、交易筛选和每步失效位置。可运行 `python -B analysis/heart.py local/heart-review1/LXQLDQUC.tsv` 筛查该局可负担的替换，传入 `--all` 展开全部可负担项。请将路径换成实际的日志。正差值表示模型预测增加，须与真实成交和过关结果分开看。`replay.py` 对含 `phases` 的报告按游戏状态汇总帧数、耗时和其中等待确认的部分。
 
 需要对照底注 6 以后的商店时，给隔离命令加上 `--late-shops --evidence` 和 `--trace`。用同一构建的普通公开日志核对，运行 `python -B analysis/late_shops.py local/violet-clock14 local/heart-new100 local/shops.csv` 可导出逐步对照表。前两个路径分别是补采和基线目录，按实际路径替换。绯红之心仍使用专用记录。
+
+用 `--shop-from 4` 替换 `--late-shops` 可从底注 4 起采集。用 `python -B analysis/growth.py local/growth-base.json local/growth-base local/growth.csv` 从同批公开日志导出额外出牌、直接过关备选、留手和后续复用记录。路径按实际批次替换。
 
 快速模式在垃圾回收期间使用真实计时。`--frame-gc` 可复现此前的帧内固定时钟，供测试器性能对照。14 局双进程对照从 466.81 秒降至 279.96 秒，操作、结算和帧数一致。详见源码仓库的 `analysis/vessel_fish.md`。该计时调整只影响隔离测试，不改变正常游戏速度。
 

@@ -72,13 +72,13 @@ assert(output[start+3]:match("^PUBLIC\t10\tswap\t2/j_half\t1\t3\t"))
 assert(output[start+4]:match("^PUBLIC\t10\tshop"))
 assert(v.jokers.cards[1]==held and g.dollars==5 and offer.cost==4)
 g.round_resets.blind_choices.Boss="bl_final_vessel"
-LATE_SHOPS=true
+SHOP_FROM=4
 local late=_CORE["src.market"].shop(v,0)
 start=#output
 BHA_trace(v,10,late,"shop")
 assert(output[start+2]:match("^PUBLIC\t10\ttrade\t%-\t0\t5\tkeep"))
 assert(output[start+3]:match("^PUBLIC\t10\ttrade\t2/j_half\t1\t3\t"))
-LATE_SHOPS=false
+SHOP_FROM=0
 local plain=_CORE["src.market"].shop(v,0)
 assert(late.kind==plain.kind and late.card==plain.card and late.victim==plain.victim)
 start=#output

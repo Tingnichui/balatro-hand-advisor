@@ -12,6 +12,8 @@ def entries(path, baseline):
     for line in lines:
         fields = line.split("\t")
         kind, step = fields[:2]
+        if kind == "PUBLIC" and fields[2] == "growth":
+            continue
         if kind == "PUBLIC" and fields[2] == "trade":
             decisions[step].append(fields[3:])
             continue
@@ -25,15 +27,15 @@ def entries(path, baseline):
         if kind == "ACK":
             confirmed.add(step)
         original.append(line)
-    # Heart has its own swap records. Keep its original roster lines in the comparison.
+    # Heart has its own swap records. Compare swap lines while ignoring optional roster and growth detail.
     ref = [line for line in baseline.read_text(encoding="utf8").splitlines()
-           if not (line.startswith("PUBLIC\t") and line.split("\t")[2] == "roster")]
+           if not (line.startswith("PUBLIC\t") and line.split("\t")[2] in ("roster", "growth"))]
     if original != ref or not decisions:
         raise ValueError(f"{path}: changed trace or no late comparisons")
     for step, rows in decisions.items():
         if step not in confirmed or rows[0][3] != "keep":
             raise ValueError(f"{path}: incomplete comparison at {step}")
-        _, _, cash, _, _, power, main, backup, target, ante, boss, budget = rows[0]
+        _, _, cash, _, _, power, main, backup, target, ante, boss, budget, *future = rows[0]
         slots, reserve, _, row = rosters[step]
         roll, goods, vouchers, packs = offers[step]
         if actions[step][1] != cash:
@@ -43,6 +45,7 @@ def entries(path, baseline):
         best = max(choices, key=lambda r: int(r[5])/float(r[8]), default=rows[0])
         yield [path.stem, step, ante, boss, target, power, main, backup, cash, slots, row,
                budget, reserve, roll, goods, vouchers, packs, actions[step][-1].strip(),
+               *(future or ["",""]), best[12] if future else "",
                best[0], best[1], best[2], best[3], best[5], best[8]]
 
 
@@ -61,6 +64,6 @@ if __name__ == "__main__":
     with args.output.open("w", encoding="utf8", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow("seed step ante boss target power main backup cash slots held reroll_budget "
-                        "reserved roll goods vouchers packs action candidate sell_slot cash_after "
+                        "reserved roll goods vouchers packs action later next_target candidate_later candidate sell_slot cash_after "
                         "filter candidate_power candidate_target".split())
         writer.writerows(rows)

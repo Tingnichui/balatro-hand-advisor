@@ -1,0 +1,165 @@
+group,seed,ante,boss,big_used,big_hands,route,power,target,entry_cash,roll_cost,purchases_including_rolls,jokers,score,boss_result,game_result
+fixed,15FPTQZS,8,Amber Acorn,3,5,Pair,174563.22508051,100000.0,2.0,0,10.0,"?,?,?,?,?",119385.0,won,won
+fixed,16XX2BYY,6,The Arm,3,4,Pair,40320.0,40000.0,18.0,18.0,25.0,"j_abstract,j_supernova,j_card_sharp,j_blackboard",57207.0,won,won
+fixed,16XX2BYY,8,Violet Vessel,2,4,Pair,208947.2,300000.0,5.0,3.0,7.0,"j_abstract,j_supernova,j_card_sharp,j_blackboard,j_sly",356208.0,won,won
+fixed,19CXGKTX,8,Crimson Heart,6,7,Flush,76071.4708,100000.0,2.0,7.0,13.0,"j_mystic_summit,j_card_sharp,j_ramen,j_burglar,j_smiley",64486.0,ended,ended
+fixed,2QPAZK4Y,8,Amber Acorn,2,5,Pair,439824.0,100000.0,8.0,18.0,22.0,"?,?,?,?,?",110042.0,won,won
+fixed,3DF3KL88,7,The Needle,3,5,Pair,10136.0,35000.0,5.0,5.0,13.0,"j_half,j_blue_joker,j_zany,j_card_sharp,j_banner",5712.0,ended,ended
+fixed,5FDVY18P,8,Cerulean Bell,3,5,Two Pair,351789.75,100000.0,4.0,18.0,25.0,"j_green_joker,j_clever,j_trousers,j_card_sharp,j_baseball,j_walkie_talkie",107358.0,won,won
+fixed,5LFGZM2M,8,Amber Acorn,3,7,Pair,252134.4,100000.0,5.0,5.0,11.0,"?,?,?,?,?",114828.0,won,won
+fixed,6SJLV5WW,7,The Arm,1,4,Straight,947878.1676,70000.0,3.0,0,7.0,"j_constellation,j_blackboard,j_card_sharp,j_baseball,j_fibonacci,j_hologram",174436.0,won,won
+fixed,6SJLV5WW,8,Crimson Heart,1,4,Two Pair,557735.88,100000.0,5.0,7.0,15.0,"j_constellation,j_blackboard,j_card_sharp,j_baseball,j_fibonacci,j_ramen",250520.0,won,won
+fixed,7LM7SB44,7,The Water,2,4,Straight,148918.77,70000.0,5.0,18.0,27.0,"j_abstract,j_baseball,j_flash,j_shortcut,j_dusk",83389.0,won,won
+fixed,7LM7SB44,8,Cerulean Bell,2,4,Straight,436215.78,100000.0,1.0,5.0,11.0,"j_abstract,j_baseball,j_flash,j_shortcut,j_blackboard",115627.0,won,won
+fixed,7LPRNCDH,8,Crimson Heart,2,7,Pair,152895.6,100000.0,6.0,5.0,9.0,"j_green_joker,j_half,j_card_sharp,j_burglar,j_baseball",106546.0,won,won
+fixed,8R5ATXZE,8,Verdant Leaf,4,7,Pair,174048.0,100000.0,3.0,5.0,11.0,"j_supernova,j_blue_joker,j_card_sharp,j_ramen,j_burglar",108216.0,won,won
+fixed,8Z2RF69D,6,The Wall,2,4,Pair,123664.0,80000.0,13.0,18.0,25.0,"j_flash,j_abstract,j_fibonacci,j_card_sharp,j_banner",97992.0,won,won
+fixed,8Z2RF69D,7,The Arm,2,4,Pair,165856.0,70000.0,6.0,3.0,9.0,"j_flash,j_abstract,j_fibonacci,j_card_sharp,j_banner",101824.0,won,won
+fixed,8Z2RF69D,8,Violet Vessel,2,4,Pair,251160.0,300000.0,2.0,3.0,9.0,"j_flash,j_blue_joker,j_card_sharp,j_fibonacci,j_burglar",337557.0,won,won
+fixed,9H5JGZMX,8,Verdant Leaf,2,4,Pair,189504.0,100000.0,10.0,5.0,11.0,"j_abstract,j_supernova,j_half,j_blackboard,j_banner",157335.0,won,won
+fixed,A45P7J3U,7,The Tooth,5,5,Pair,67117.5,70000.0,5.0,0,6.0,"j_abstract,j_supernova,j_mystic_summit,j_ramen,j_blue_joker",61966.0,ended,ended
+fixed,AJB9CQYL,8,Violet Vessel,1,4,High Card,433259.28,300000.0,5.0,5.0,12.0,"j_green_joker,j_popcorn,j_constellation,j_baseball,j_blackboard",365260.0,won,won
+fixed,AP84GMUK,7,The Wall,3,4,Pair,97260.8,140000.0,7.0,5.0,13.0,"j_supernova,j_half,j_abstract,j_blackboard,j_banner",110823.0,ended,ended
+fixed,BLHGKS5K,8,Amber Acorn,2,8,Two Pair,521103.24,100000.0,10.0,26.0,30.0,"?,?,?,?,?",103896.0,won,won
+fixed,BXVNG56N,8,Crimson Heart,3,4,Pair,118534.4,100000.0,4.0,5.0,11.0,"j_green_joker,j_supernova,j_card_sharp,j_banner,j_blackboard",130182.0,won,won
+fixed,BYJC91K9,8,Cerulean Bell,3,7,Pair,215251.94415985,100000.0,0.0,7.0,16.0,"j_burglar,j_blue_joker,j_green_joker,j_flash,j_card_sharp",108960.0,won,won
+fixed,CAZMHHAW,8,Verdant Leaf,3,4,Two Pair,159348.0,100000.0,3.0,0,11.0,"j_abstract,j_green_joker,j_banner,j_trousers,j_superposition,j_baseball",120510.0,won,won
+fixed,CBUYKK1H,8,Amber Acorn,2,5,High Card,189720.0,100000.0,3.0,5.0,12.0,"?,?,?,?,?",132882.0,won,won
+fixed,D97PE5XB,8,Verdant Leaf,2,4,Pair,239967.92002588,100000.0,6.0,5.0,9.0,"j_supernova,j_half,j_ancient,j_banner,j_hologram",108843.0,won,won
+fixed,DJNQ8D5V,6,The Mouth,2,4,Two Pair,91807.2,40000.0,5.0,5.0,16.0,"j_jolly,j_abstract,j_hologram,j_square,j_banner,j_sly",52374.0,won,ended
+fixed,DJNQ8D5V,8,Violet Vessel,2,4,Pair,270830.05405891,300000.0,6.0,26.0,37.0,"j_abstract,j_half,j_square,j_banner,j_baseball,j_hologram",261524.0,ended,ended
+fixed,DQQBSGFW,8,Crimson Heart,3,7,Pair,119857.80896072,100000.0,5.0,0,18.0,"j_supernova,j_baseball,j_burglar,j_blackboard,j_card_sharp",203358.0,won,won
+fixed,EEAVCBNP,8,Amber Acorn,3,5,Pair,185130.0,100000.0,1.0,7.0,11.0,"?,?,?,?,?",48369.0,ended,ended
+fixed,ESCBXF56,8,Cerulean Bell,2,8,Pair,331200.0,100000.0,1.0,7.0,19.0,"j_flash,j_blackboard,j_ramen,j_burglar,j_trousers,j_blue_joker",104490.0,won,won
+fixed,FYNHR7JS,8,Cerulean Bell,3,4,Pair,279001.8,100000.0,5.0,5.0,8.0,"j_half,j_vampire,j_blackboard,j_baseball,j_ramen",147409.0,won,won
+fixed,FZHY37UJ,8,Verdant Leaf,1,4,Pair,249057.31188196,100000.0,1.0,0,8.0,"j_joker,j_supernova,j_abstract,j_banner,j_ramen,j_blackboard",189840.0,won,won
+fixed,GH1NAK18,8,Crimson Heart,4,4,Pair,66965.333333333,100000.0,5.0,5.0,5.0,"j_misprint,j_green_joker,j_banner,j_half,j_supernova,j_abstract",62542.0,ended,ended
+fixed,GUVYWKDB,8,Crimson Heart,3,4,Pair,59918.352,100000.0,3.0,11.0,16.0,"j_supernova,j_ramen,j_card_sharp,j_raised_fist,j_half",42161.0,ended,ended
+fixed,HRFJ5QA3,8,Crimson Heart,5,8,Pair,176555.23683677,100000.0,0.0,5.0,14.0,"j_abstract,j_misprint,j_green_joker,j_burglar,j_constellation",112824.0,won,won
+fixed,JH1SX55T,6,The Water,2,5,Pair,80323.97746817,40000.0,7.0,18.0,22.0,"j_scary_face,j_flash,j_blue_joker,j_banner,j_raised_fist",55070.0,won,ended
+fixed,JH1SX55T,7,The Wall,2,5,Pair,127680.29075361,140000.0,5.0,0,8.0,"j_scary_face,j_flash,j_blue_joker,j_banner,j_raised_fist",123821.0,ended,ended
+fixed,JHB4DBJE,8,Cerulean Bell,3,8,Pair,249231.36,100000.0,7.0,0,9.0,"j_trousers,j_abstract,j_half,j_constellation,j_burglar,j_ancient",111965.0,won,won
+fixed,JY3VUPFF,8,Verdant Leaf,1,5,Pair,523578.77109832,100000.0,5.0,3.0,11.0,"j_half,j_ramen,j_blackboard,j_hologram,j_baseball",174370.0,won,won
+fixed,LD4H8N7T,8,Cerulean Bell,2,4,Pair,236974.08,100000.0,7.0,0,6.0,"j_supernova,j_half,j_banner,j_ramen,j_blackboard",136482.0,won,won
+fixed,LJ3YAQMW,6,The Needle,2,4,Pair,32760.0,20000.0,10.0,18.0,26.0,"j_abstract,j_half,j_odd_todd,j_blackboard,j_hologram",20100.0,won,won
+fixed,LJ3YAQMW,7,The Wall,2,4,Pair,226041.2,140000.0,8.0,0,4.0,"j_abstract,j_half,j_blackboard,j_hologram,j_blue_joker",164339.0,won,won
+fixed,LJ3YAQMW,8,Violet Vessel,1,4,Pair,571536.0,300000.0,5.0,0,12.0,"j_half,j_blackboard,j_hologram,j_blue_joker,j_ramen",358047.0,won,won
+fixed,LNM435HR,7,The Eye,1,4,Two Pair,226399.5,70000.0,5.0,0,9.0,"j_trousers,j_mystic_summit,j_square,j_hologram,j_blue_joker",83655.0,won,won
+fixed,LNM435HR,8,Verdant Leaf,2,4,Two Pair,400006.6,100000.0,4.0,3.0,12.0,"j_trousers,j_supernova,j_hologram,j_blue_joker,j_square",157505.0,won,won
+fixed,LQX9JMDW,8,Cerulean Bell,3,4,Pair,160320.0,100000.0,7.0,0,6.0,"j_half,j_abstract,j_green_joker,j_hologram,j_scary_face",118968.0,won,won
+fixed,N2LT7D4X,6,The Tooth,7,7,Two Pair,43601.04,40000.0,7.0,7.0,11.0,"j_jolly,j_fibonacci,j_mystic_summit,j_sly,j_burglar",28700.0,ended,ended
+fixed,N4MEFLWK,8,Verdant Leaf,4,4,Pair,209916.0,100000.0,6.0,26.0,40.0,"j_supernova,j_half,j_green_joker,j_card_sharp,j_burglar",137280.0,won,won
+fixed,N6U4LW8D,8,Violet Vessel,3,5,Pair,154678.18746865,300000.0,6.0,0,3.0,"j_abstract,j_half,j_constellation,j_banner,j_blackboard",171006.0,ended,ended
+fixed,NFBG4ACU,7,The Mouth,2,7,Two Pair,300264.7725,70000.0,8.0,3.0,9.0,"j_baseball,j_trousers,j_fibonacci,j_burglar,j_hologram",123990.0,won,won
+fixed,NFBG4ACU,8,Violet Vessel,3,7,Two Pair,593549.06625,300000.0,3.0,7.0,13.0,"j_baseball,j_trousers,j_fibonacci,j_burglar,j_hologram",301948.0,won,won
+fixed,P1NDG7SN,8,Cerulean Bell,4,7,Two Pair,246005.088,100000.0,4.0,3.0,10.0,"j_supernova,j_trousers,j_blackboard,j_clever,j_burglar",113823.0,won,won
+fixed,P8LZDXZG,8,Amber Acorn,2,5,Pair,411326.57014738,100000.0,1.0,5.0,15.0,"?,?,?,?,?",161498.0,won,won
+fixed,PS9K2UD7,8,Violet Vessel,1,4,Two Pair,851045.2642337,300000.0,1.0,5.0,9.0,"j_runner,j_baseball,j_flash,j_hologram,j_blackboard",329062.0,won,won
+fixed,PT451MV5,8,Cerulean Bell,4,7,Pair,187264.0,100000.0,7.0,5.0,9.0,"j_popcorn,j_supernova,j_ramen,j_burglar,j_blackboard",136016.0,won,won
+fixed,QRTQEFL7,6,The Needle,2,4,Flush,20649.97935,20000.0,5.0,11.0,20.0,"j_abstract,j_card_sharp,j_droll,j_ramen,j_constellation",26303.0,won,ended
+fixed,QRTQEFL7,7,The Wall,3,4,Flush,187191.648,140000.0,3.0,5.0,14.0,"j_abstract,j_card_sharp,j_ramen,j_constellation,j_burglar",107449.0,ended,ended
+fixed,S34BW1C7,8,Verdant Leaf,2,4,Two Pair,231725.312,100000.0,4.0,0,10.0,"j_trousers,j_green_joker,j_blackboard,j_card_sharp,j_ramen",174300.0,won,won
+fixed,S3FFDG9Q,8,Verdant Leaf,4,4,Pair,137911.312,100000.0,0.0,0,6.0,"j_abstract,j_card_sharp,j_ramen,j_constellation,j_banner",122339.0,won,won
+fixed,SFVD552U,8,Cerulean Bell,3,4,Pair,180867.33,100000.0,2.0,5.0,16.0,"j_supernova,j_scary_face,j_flash,j_ramen,j_baseball",110397.0,won,won
+fixed,SRY5H88P,7,The Psychic,4,4,Pair,66240.0,70000.0,2.0,0,10.0,"j_half,j_supernova,j_sly,j_blue_joker,j_green_joker",46555.0,ended,ended
+fixed,T6V4ZJAJ,8,Verdant Leaf,3,4,High Card,99144.0,100000.0,8.0,0,3.0,"j_trousers,j_blue_joker,j_supernova,j_cavendish",100203.0,won,won
+fixed,TH2J7W1A,8,Crimson Heart,4,7,Pair,104987.14695185,100000.0,5.0,5.0,8.0,"j_green_joker,j_half,j_mystic_summit,j_burglar,j_ramen",103636.0,won,won
+fixed,TTJTRBF8,8,Amber Acorn,2,4,Flush,202059.58430838,100000.0,4.0,0,4.0,"?,?,?,?,?",115267.0,won,won
+fixed,TWKVPAE2,8,Crimson Heart,2,4,Flush,182175.6682608,100000.0,3.0,0,17.0,"j_green_joker,j_square,j_blackboard,j_hologram,j_card_sharp,j_lusty_joker",130491.0,won,won
+fixed,U1FFA19H,6,The Needle,2,4,Pair,43776.0,20000.0,9.0,5.0,25.0,"j_abstract,j_half,j_hologram,j_banner,j_ramen",51408.0,won,won
+fixed,U1FFA19H,8,Crimson Heart,1,4,High Card,130600.0,100000.0,5.0,0,8.0,"j_abstract,j_half,j_hologram,j_banner,j_ramen",116794.0,won,won
+fixed,U2TTLKGW,8,Amber Acorn,1,5,Flush,380428.69342044,100000.0,3.0,5.0,12.0,"?,?,?,?,?",130623.0,won,won
+fixed,UPVYDJHN,8,Amber Acorn,2,5,Pair,235811.54884769,100000.0,5.0,7.0,18.0,"?,?,?,?,?",124318.0,won,won
+fixed,URT1LCYC,8,Amber Acorn,2,8,Pair,384243.5966879,100000.0,3.0,7.0,15.0,"?,?,?,?,?",112392.0,won,won
+fixed,V7SAFS21,7,The Water,2,4,Pair,127008.0,70000.0,9.0,0,3.0,"j_ride_the_bus,j_half,j_banner,j_hologram,j_cavendish",96768.0,won,ended
+fixed,V7SAFS21,8,Amber Acorn,1,4,Pair,475104.0,100000.0,6.0,5.0,11.0,"?,?,?,?,?",86796.0,ended,ended
+fixed,VFUPD1TF,8,Violet Vessel,3,4,Pair,114880.0,300000.0,5.0,0,8.0,"j_square,j_blue_joker,j_green_joker,j_trousers,j_abstract",116914.0,ended,ended
+fixed,VJHSBDK9,8,Violet Vessel,3,4,Pair,133095.06147542,300000.0,4.0,3.0,9.0,"j_supernova,j_banner,j_green_joker,j_blackboard,j_blue_joker",173787.0,ended,ended
+fixed,VN6K45VH,8,Amber Acorn,2,7,Pair,491589.0,100000.0,3.0,3.0,15.0,"?,?,?,?,?",110699.0,won,won
+fixed,WCXFX8MG,6,The Needle,2,5,Straight,25855.2476,20000.0,8.0,26.0,30.0,"j_four_fingers,j_blue_joker,j_abstract,j_crazy,j_ramen",34635.0,won,ended
+fixed,WCXFX8MG,8,Violet Vessel,7,8,Straight,157026.1056,300000.0,7.0,0,4.0,"j_four_fingers,j_blue_joker,j_abstract,j_ramen,j_burglar,j_lusty_joker",153604.0,ended,ended
+fixed,XQ5XB9MC,8,Violet Vessel,4,4,Pair,98972.0,300000.0,5.0,5.0,8.0,"j_green_joker,j_supernova,j_abstract,j_half,j_ice_cream",99430.0,ended,ended
+fixed,XSTCER51,8,Violet Vessel,2,4,Pair,317300.0,300000.0,6.0,0,0,"j_half,j_green_joker,j_constellation,j_hologram,j_wily",322512.0,won,won
+fixed,YK3Z99T4,8,Violet Vessel,3,4,Pair,117728.0,100000.0,8.0,5.0,13.0,"j_abstract,j_hologram,j_square,j_card_sharp",104104.0,won,won
+fixed,Z6XR48X7,8,Cerulean Bell,1,4,Pair,566143.2,100000.0,5.0,5.0,8.0,"j_ride_the_bus,j_square,j_ramen,j_blackboard,j_baseball",121149.0,won,won
+fresh,13NHTQLC,8,Crimson Heart,2,4,Pair,139454.08631807,100000.0,6.0,0,0,"j_green_joker,j_banner,j_half,j_card_sharp,j_constellation",130055.0,won,won
+fresh,1JEJDQ7Q,8,Crimson Heart,2,5,Pair,190926.27370467,100000.0,6.0,5.0,8.0,"j_half,j_mystic_summit,j_scary_face,j_hologram,j_ramen",113251.0,won,won
+fresh,26ME2RNT,8,Crimson Heart,3,8,Two Pair,392977.494,100000.0,2.0,3.0,15.0,"j_flash,j_cavendish,j_burglar,j_card_sharp,j_baseball",144098.0,won,won
+fresh,2DDPS15A,8,Verdant Leaf,3,5,Flush,916457.87475,100000.0,6.0,5.0,12.0,"j_abstract,j_card_sharp,j_ramen,j_blackboard,j_baseball",146451.0,won,won
+fresh,2S87VRBN,8,Violet Vessel,2,5,Pair,354381.53957416,300000.0,1.0,5.0,14.0,"j_flash,j_card_sharp,j_banner,j_baseball,j_bull",410837.0,won,won
+fresh,3LK88BMQ,8,Cerulean Bell,1,4,High Card,221168.64,100000.0,3.0,11.0,11.0,"j_green_joker,j_supernova,j_blackboard,j_constellation,j_banner",176347.0,won,won
+fresh,4CY9LM31,8,Violet Vessel,5,8,Pair,145200.0,300000.0,7.0,0,7.0,"j_half,j_supernova,j_blue_joker,j_burglar,j_card_sharp",164965.0,ended,ended
+fresh,55PSRMZP,8,Violet Vessel,3,8,Two Pair,628236.768,300000.0,2.0,5.0,21.0,"j_green_joker,j_constellation,j_burglar,j_golden,j_blackboard,j_blue_joker",406452.0,won,won
+fresh,5ZML2J4Y,8,Crimson Heart,2,4,High Card,142672.32,100000.0,4.0,11.0,11.0,"j_half,j_green_joker,j_blackboard,j_card_sharp,j_ramen",116370.0,won,won
+fresh,663XTZBD,7,The Wall,3,5,Pair,160214.44489797,140000.0,7.0,11.0,17.0,"j_supernova,j_abstract,j_card_sharp,j_blackboard,j_loyalty_card",376506.0,won,won
+fresh,663XTZBD,8,Crimson Heart,2,5,Pair,122248.8746827,100000.0,5.0,5.0,12.0,"j_supernova,j_abstract,j_card_sharp,j_blackboard,j_ice_cream",109011.0,won,won
+fresh,7XWM62SC,8,Amber Acorn,2,5,Pair,208760.0,100000.0,3.0,12.0,12.0,"?,?,?,?,?,?",162174.0,won,won
+fresh,85P23M1M,8,Amber Acorn,1,7,Pair,544332.72776409,100000.0,4.0,11.0,16.0,"?,?,?,?,?,?",101736.0,won,won
+fresh,8R4ZV1XC,8,Violet Vessel,3,4,Pair,180387.87009661,300000.0,3.0,5.0,11.0,"j_green_joker,j_banner,j_supernova,j_blue_joker,j_blackboard",224784.0,ended,ended
+fresh,93A2HDUZ,6,The Arm,2,7,Pair,64562.4,40000.0,18.0,18.0,29.0,"j_misprint,j_mystic_summit,j_blackboard,j_burglar",45087.0,won,won
+fresh,93A2HDUZ,8,Cerulean Bell,4,7,Pair,169475.04,100000.0,0.0,7.0,14.0,"j_misprint,j_mystic_summit,j_burglar,j_blackboard,j_blue_joker",117702.0,won,won
+fresh,96TRSZLF,7,The Arm,2,4,Pair,118956.85172717,70000.0,6.0,5.0,9.0,"j_flash,j_half,j_supernova,j_blue_joker,j_card_sharp,j_devious",75166.0,won,ended
+fresh,96TRSZLF,8,Crimson Heart,4,4,Pair,52601.236751771,100000.0,4.0,5.0,9.0,"j_flash,j_half,j_supernova,j_blue_joker,j_card_sharp,j_devious",55880.0,ended,ended
+fresh,9GR4DUBX,8,Cerulean Bell,2,4,Pair,159450.01891938,100000.0,1.0,5.0,16.0,"j_green_joker,j_misprint,j_half,j_banner,j_constellation,j_to_the_moon",127281.0,won,won
+fresh,9KRDCQBG,7,The Eye,5,5,Pair,45963.889682091,70000.0,3.0,0,9.0,"j_blue_joker,j_abstract,j_misprint,j_half,j_supernova",42979.0,ended,ended
+fresh,B7BXTYPA,7,The Psychic,3,4,Pair,63700.0,70000.0,6.0,0,0,"j_misprint,j_abstract,j_sly,j_green_joker,j_blue_joker",63352.0,ended,ended
+fresh,CMDWY59R,6,The Wall,6,7,Two Pair,100934.1984,80000.0,9.0,18.0,28.0,"j_trousers,j_green_joker,j_clever,j_burglar,j_blackboard",84132.0,won,won
+fresh,CMDWY59R,8,Crimson Heart,2,7,Pair,97007.064,100000.0,7.0,5.0,9.0,"j_trousers,j_green_joker,j_burglar,j_blackboard,j_odd_todd",116004.0,won,won
+fresh,D5U6UJMU,8,Crimson Heart,1,5,Two Pair,372473.17773541,100000.0,4.0,12.0,12.0,"j_abstract,j_green_joker,j_trading,j_blackboard,j_cavendish,j_banner",133380.0,won,won
+fresh,EESS7K1S,8,Crimson Heart,3,5,Pair,100870.0,100000.0,0.0,5.0,12.0,"j_supernova,j_green_joker,j_blue_joker,j_abstract,j_banner",100877.0,won,won
+fresh,EM41U2MS,8,Verdant Leaf,4,4,Pair,123069.44,100000.0,5.0,5.0,11.0,"j_fibonacci,j_half,j_banner,j_card_sharp,j_blackboard",108750.0,won,won
+fresh,FXMPE5RC,7,The House,4,4,Pair,53819.566571392,70000.0,6.0,0,6.0,"j_flash,j_ramen,j_banner,j_scary_face,j_sly",46152.0,ended,ended
+fresh,FZAKUGSS,7,The Eye,2,4,Pair,158069.37375,70000.0,5.0,0,19.0,"j_baseball,j_green_joker,j_trousers,j_fibonacci",84174.0,won,won
+fresh,FZAKUGSS,8,Crimson Heart,2,4,Pair,118939.36,100000.0,6.0,0,4.0,"j_baseball,j_green_joker,j_trousers,j_fibonacci,j_constellation",137442.0,won,won
+fresh,HG11U5NG,8,Verdant Leaf,6,8,Flush,419787.5625,100000.0,6.0,5.0,13.0,"j_green_joker,j_constellation,j_ramen,j_blackboard,j_baseball",249337.0,won,won
+fresh,JELENUK1,8,Violet Vessel,2,4,Two Pair,245266.56,300000.0,7.0,0,0,"j_abstract,j_trousers,j_banner,j_baseball,j_blackboard",195284.0,ended,ended
+fresh,JF8LRC6D,8,Amber Acorn,2,7,Pair,1042944.0,100000.0,2.0,5.0,15.0,"?,?,?,?,?,?",110476.0,won,won
+fresh,JXBB9FMF,8,Verdant Leaf,3,4,Two Pair,106062.0288,100000.0,3.0,7.0,10.0,"j_trousers,j_banner,j_walkie_talkie,j_abstract,j_blackboard",108590.0,won,won
+fresh,JXUENY8T,7,The Eye,2,5,Pair,167316.9,70000.0,7.0,3.0,6.0,"j_mystic_summit,j_abstract,j_blue_joker,j_green_joker,j_blackboard",73340.0,won,won
+fresh,JXUENY8T,8,Amber Acorn,2,5,Pair,213670.8,100000.0,3.0,7.0,12.0,"?,?,?,?,?",123614.0,won,won
+fresh,JZ9YY7MT,8,Amber Acorn,2,5,Two Pair,267254.4,100000.0,3.0,3.0,12.0,"?,?,?,?,?",106524.0,won,won
+fresh,KLTD25WP,7,The Ox,4,4,Pair,55792.0,70000.0,11.0,11.0,13.0,"j_square,j_castle,j_mystic_summit,j_pareidolia,j_abstract",62128.0,ended,ended
+fresh,KV8434WN,8,Amber Acorn,2,7,Pair,230779.1994133,100000.0,3.0,12.0,14.0,"?,?,?,?,?",114036.0,won,won
+fresh,L9N117K8,8,Violet Vessel,2,5,Two Pair,2248376.8474113,300000.0,0.0,11.0,17.0,"j_flash,j_red_card,j_hologram,j_constellation,j_baseball,j_card_sharp",362626.0,won,won
+fresh,LP48FAD3,7,The Wheel,5,5,High Card,52748.792850559,70000.0,7.0,3.0,13.0,"j_blue_joker,j_runner,j_mystic_summit,j_misprint,j_joker,j_scholar",66088.0,ended,ended
+fresh,LQ2T9ARV,7,The Wall,3,5,Pair,160000.0,140000.0,5.0,11.0,13.0,"j_green_joker,j_jolly,j_half,j_card_sharp,j_crazy,j_blue_joker",163949.0,won,won
+fresh,LQ2T9ARV,8,Verdant Leaf,2,5,Pair,193500.0,100000.0,6.0,5.0,8.0,"j_green_joker,j_jolly,j_half,j_card_sharp,j_crazy,j_blue_joker",127160.0,won,won
+fresh,LSHCERTM,8,Violet Vessel,1,4,Pair,669947.355,300000.0,2.0,18.0,24.0,"j_flash,j_to_the_moon,j_baseball,j_ramen,j_burglar",389779.0,won,won
+fresh,LYLJ4S6Q,8,Amber Acorn,2,4,Pair,191952.0,100000.0,4.0,0,4.0,"?,?,?,?,?",99416.0,ended,ended
+fresh,LZLM66C9,8,Amber Acorn,4,5,Pair,291147.45112779,100000.0,2.0,0,13.0,"?,?,?,?,?",124314.0,won,won
+fresh,M23PGP63,7,The Mouth,4,4,Straight,99185.388864636,70000.0,8.0,0,4.0,"j_devious,j_trading,j_shortcut,j_scary_face,j_ramen",78357.0,won,ended
+fresh,M398VX2L,8,Verdant Leaf,2,4,Two Pair,245720.79,100000.0,9.0,0,10.0,"j_sixth_sense,j_blackboard,j_ramen,j_baseball",139231.0,won,won
+fresh,MQUHR6LQ,8,Cerulean Bell,2,4,Pair,329463.47517986,100000.0,9.0,18.0,34.0,"j_green_joker,j_supernova,j_blue_joker,j_baron,j_blackboard,j_ramen",100740.0,won,won
+fresh,N4EGH9P5,8,Amber Acorn,2,7,Flush,854089.52087644,100000.0,6.0,5.0,13.0,"?,?,?,?,?",201010.0,won,won
+fresh,PTSE6QNH,8,Verdant Leaf,3,5,Pair,227532.8,100000.0,7.0,0,9.0,"j_banner,j_abstract,j_ramen,j_card_sharp,j_blackboard",123450.0,won,won
+fresh,Q2BTWTEZ,6,The Arm,2,4,Pair,94944.0,40000.0,6.0,12.0,30.0,"j_half,j_supernova,j_baseball,j_banner,j_card_sharp",50254.0,won,ended
+fresh,Q2BTWTEZ,8,Violet Vessel,2,4,Pair,143016.0,300000.0,7.0,7.0,7.0,"j_half,j_supernova,j_baseball,j_banner,j_card_sharp",146855.0,ended,ended
+fresh,Q5R8HRG4,8,Amber Acorn,2,4,High Card,185968.82684427,100000.0,6.0,0,3.0,"?,?,?,?,?",71545.0,ended,ended
+fresh,QB62N294,8,Cerulean Bell,1,4,Pair,395211.72323982,100000.0,6.0,5.0,5.0,"j_blue_joker,j_baseball,j_supernova,j_hologram,j_constellation",103255.0,won,won
+fresh,SVXMCAVC,6,The Eye,5,5,Pair,43665.0,40000.0,3.0,0,13.0,"j_banner,j_greedy_joker,j_half,j_constellation,j_smiley",20571.0,ended,ended
+fresh,TB3YZKTE,8,Verdant Leaf,2,4,Pair,320544.0,100000.0,4.0,3.0,6.0,"j_green_joker,j_ramen,j_constellation,j_banner,j_card_sharp",134865.0,won,won
+fresh,TBXRVQRG,8,Crimson Heart,3,7,Pair,117757.82560013,100000.0,6.0,3.0,9.0,"j_half,j_baseball,j_green_joker,j_ramen,j_burglar",141210.0,won,won
+fresh,TGYYZ6AG,6,The Fish,3,4,Pair,41536.426297468,40000.0,10.0,11.0,21.0,"j_half,j_fibonacci,j_abstract,j_hologram,j_banner",40663.0,won,ended
+fresh,TGYYZ6AG,7,The Hook,4,4,Pair,58150.996816456,70000.0,6.0,0,6.0,"j_half,j_fibonacci,j_abstract,j_hologram,j_banner",71297.0,won,ended
+fresh,TGYYZ6AG,8,Verdant Leaf,4,4,Pair,74406.470575654,100000.0,9.0,0,0,"j_half,j_abstract,j_hologram,j_banner",52867.0,ended,ended
+fresh,TNJNF8WU,6,The Psychic,4,4,Pair,37366.0,40000.0,8.0,0,3.0,"j_supernova,j_loyalty_card,j_fibonacci,j_ice_cream,j_constellation",55291.0,won,ended
+fresh,TNJNF8WU,7,The Arm,3,4,Pair,54575.6,70000.0,9.0,0,0,"j_supernova,j_loyalty_card,j_fibonacci,j_constellation,j_hack",33720.0,ended,ended
+fresh,TNLF1EB3,8,Cerulean Bell,3,8,Pair,281406.57611247,100000.0,6.0,5.0,9.0,"j_abstract,j_burglar,j_blackboard,j_card_sharp,j_square",142789.0,won,won
+fresh,TWHRWT43,8,Cerulean Bell,3,7,Pair,250897.5,100000.0,5.0,5.0,12.0,"j_square,j_flash,j_baseball,j_card_sharp,j_burglar",123321.0,won,won
+fresh,U1JSXSQM,7,The Eye,3,5,Two Pair,116430.9,70000.0,5.0,0,8.0,"j_abstract,j_green_joker,j_ramen,j_clever,j_blue_joker",83703.0,won,won
+fresh,U1JSXSQM,8,Verdant Leaf,4,5,Two Pair,187304.81,100000.0,9.0,5.0,8.0,"j_abstract,j_green_joker,j_ramen,j_blue_joker",112578.0,won,won
+fresh,U5YYMRX3,6,The Psychic,4,4,Two Pair,22730.072,40000.0,4.0,0,10.0,"j_photograph,j_abstract,j_fibonacci,j_green_joker,j_popcorn",17792.0,ended,ended
+fresh,URJL68NK,6,The Arm,1,4,Pair,104796.16,40000.0,20.0,18.0,18.0,"j_banner,j_supernova,j_green_joker,j_blackboard,j_ramen",59784.0,won,won
+fresh,URJL68NK,8,Crimson Heart,2,4,Pair,106201.6,100000.0,6.0,3.0,3.0,"j_banner,j_green_joker,j_blackboard,j_ramen,j_card_sharp",130830.0,won,won
+fresh,UWK8WYUJ,8,Crimson Heart,1,4,Pair,100118.19963735,100000.0,7.0,5.0,9.0,"j_green_joker,j_banner,j_blue_joker,j_ramen,j_blackboard",102472.0,won,won
+fresh,UY71ZH46,7,The Head,6,8,Pair,69451.776,70000.0,8.0,0,4.0,"j_mystic_summit,j_blackboard,j_photograph,j_burglar,j_ice_cream",67716.0,ended,ended
+fresh,V2GJLUNX,7,The Wall,1,5,Pair,340857.9205786,140000.0,9.0,0,8.0,"j_half,j_hologram,j_banner,j_blue_joker,j_blackboard",161005.0,won,won
+fresh,V2GJLUNX,8,Crimson Heart,1,5,Pair,233634.65947437,100000.0,6.0,0,12.0,"j_half,j_hologram,j_banner,j_blue_joker,j_blackboard",124176.0,won,won
+fresh,V6GQW58T,6,The Mouth,3,4,Two Pair,57886.752,40000.0,8.0,12.0,32.0,"j_supernova,j_blackboard,j_clever,j_popcorn,j_constellation",53598.0,won,ended
+fresh,VDYY9H5M,8,Verdant Leaf,3,7,Pair,258343.99882908,100000.0,7.0,18.0,27.0,"j_ride_the_bus,j_abstract,j_card_sharp,j_odd_todd,j_constellation,j_burglar",129168.0,won,won
+fresh,W76U1YMP,8,Verdant Leaf,1,5,Pair,396506.5978783,100000.0,5.0,7.0,11.0,"j_half,j_hologram,j_ramen,j_banner,j_blackboard",118125.0,won,won
+fresh,WW9NUHPG,7,The Plant,4,4,Pair,51229.708660936,70000.0,6.0,0,6.0,"j_blue_joker,j_banner,j_square,j_jolly,j_raised_fist",57660.0,ended,ended
+fresh,YXZMWW8J,8,Violet Vessel,4,5,Two Pair,149139.70216833,300000.0,7.0,0,6.0,"j_supernova,j_abstract,j_square,j_ramen,j_castle",136122.0,ended,ended
+fresh,Z5DRD68T,8,Cerulean Bell,5,5,Straight,226248.633,100000.0,6.0,0,8.0,"j_supernova,j_abstract,j_blackboard,j_baseball,j_card_sharp",148027.0,won,won
+fresh,ZJNATS21,8,Verdant Leaf,3,7,Pair,709798.32,100000.0,3.0,11.0,17.0,"j_abstract,j_blackboard,j_hologram,j_todo_list,j_droll,j_burglar,j_card_sharp",221760.0,won,won
+fresh,ZRMWBTG4,8,Verdant Leaf,2,7,Pair,383670.0,100000.0,3.0,3.0,10.0,"j_burglar,j_ride_the_bus,j_green_joker,j_constellation,j_square",105180.0,won,won

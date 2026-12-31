@@ -1,0 +1,51 @@
+diff --git a/src/tactics.lua b/src/tactics.lua
+index dcb5495..8492b6e 100644
+--- a/src/tactics.lua
++++ b/src/tactics.lua
+@@ -122,7 +122,16 @@ function tactics.choose(live, tick, worlds, sample)
+     if not worlds and not state.blind.boss and round.hands_left>=3 and (state.round_resets.ante or 8)<7 then
+         for _,j in ipairs(row) do
+             local k=j.config.center.key
+-            if k=="j_green_joker" or k=="j_supernova" then grow=true end
++            if k=="j_green_joker" then grow=true end
++            if k=="j_supernova" and not j.debuff then
++                -- Supernova only rewards repeats of the hand actually played.
++                local high=state.hands["High Card"]
++                local leading=high.played>0
++                for name,h in pairs(state.hands) do
++                    if name~="High Card" and h.played>=high.played then leading=false end
++                end
++                if leading then grow=true end
++            end
+             if k=="j_ride_the_bus" then grow,avoidFace=true,true end
+         end
+     end
+diff --git a/tests/strategy.lua b/tests/strategy.lua
+index 4492aa3..6a29fcc 100644
+--- a/tests/strategy.lua
++++ b/tests/strategy.lua
+@@ -140,6 +140,24 @@ assert(evaluation.synergy({burglar,summit})>evaluation.synergy({burglar,joker("j
+ G.jokers.cards={summit}
+ blind.chips=10000
+ local tactics=core["src.tactics"]
++do
++    local nova=joker("j_supernova",0)
++    local high=g.hands["High Card"]
++    G.hand.cards={hand[1],hand[2],hand[7]}
++    G.jokers.cards={nova}
++    blind.chips=50
++    pair.played,high.played=2,1
++    assert(tactics.choose(G).reason=="clear now")
++    high.played=2
++    assert(tactics.choose(G).reason=="clear now")
++    high.played=3
++    local move=tactics.choose(G)
++    assert(move.reason=="build growth" and move.name=="High Card" and move.alternative.lo>=50)
++    high.played=0
++    G.jokers.cards={nova,green}
++    assert(tactics.choose(G).reason=="build growth")
++    G.hand.cards,G.jokers.cards,blind.chips,pair.played=hand,{summit},10000,0
++end
+ do
+     -- Use the same public book with different hidden cards and draw order.
+     local function fish(reverse, drops)

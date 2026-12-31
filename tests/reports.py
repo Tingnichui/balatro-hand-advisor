@@ -14,6 +14,7 @@ from core_runs import timed_run
 from refresh import candidate
 from heart import review as heart_review
 from late_shops import entries
+from growth import audit
 
 
 def batch(n=100):
@@ -25,6 +26,27 @@ def batch(n=100):
 
 
 class Reports(unittest.TestCase):
+    def test_growth_cost_and_cover(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder)/"case.tsv"
+            cards = "2/Clubs/m_gold/Blue/-/on,4/Clubs/c_base/-/-/on"
+            text = ("ROUND\t1\t4\tSmall Blind\t5000\t25\t4\t4\tj_supernova\n"
+                    "PUBLIC\t1\tgrowth\t5000\t776\t4400\t7104\tPair\t2\t3\t2\n"
+                    f"PUBLIC\t1\thand\t4\t4\t{cards}\tplay 2   7104-7104\n"
+                    "ACTION\t1\tplay\t25\t0\t0\t-\tHigh Card\tplay 1 build growth  776-776\n"
+                    "POINTS\t776\tHigh Card\n"
+                    f"PUBLIC\t2\thand\t3\t4\t{cards}\t-\n"
+                    "ACTION\t2\tplay\t25\t0\t776\t-\tPair\tplay 1,2 clear now\n"
+                    "POINTS\t4380\tPair\nACTION\t3\tcash\t25\t0\t5156\t-\t-\tcash\n"
+                    "ACK\t1\nACK\t2\nACK\t3\n")
+            log.write_text(text)
+            run = dict(status="target", actions=3)
+            event, = audit(log, run)
+            self.assertEqual(event[15:20], [1, 1, 0, 0, 2])
+            log.write_text(text.replace("4400", "4000"))
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                list(audit(log, run))
+
     def test_late_shop_requires_identical_confirmed_actions(self):
         with tempfile.TemporaryDirectory() as folder:
             before, after = Path(folder)/"before.tsv", Path(folder)/"after.tsv"
@@ -59,6 +81,10 @@ class Reports(unittest.TestCase):
             "PUBLIC\t2\tdisabled\t1/j_banner", "ACTION\t2\tdiscard", "ACK\t2",
         ]
         trades, drops = heart_review(rows)
+        ordinary = ["PUBLIC\t3\troster\t1\t0\t5000\tj_joker/1/-/4/1/0",
+                    "PUBLIC\t3\ttrade\t-\t0\t4\tkeep\t0\t450\tPair\tFlush\t5000\t4\tbl_eye\t0",
+                    "ACTION\t3\tleave", "ACK\t3"]
+        self.assertEqual(heart_review(rows + ordinary), (trades, drops))
         self.assertEqual(drops, [("2", "1/j_banner")])
         self.assertEqual(trades[0][6:], (20, 20, 20, -5))
         with self.assertRaisesRegex(ValueError, "Unconfirmed"):

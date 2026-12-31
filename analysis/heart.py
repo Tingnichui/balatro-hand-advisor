@@ -8,11 +8,14 @@ def review(lines):
     rows = [line.split("\t") for line in lines]
     confirmed = {r[1] for r in rows if r[0] == "ACK"}
     actions = {r[1]: r[2] for r in rows if r[0] == "ACTION"}
+    ordinary = {r[1] for r in rows if r[0] == "PUBLIC" and r[2] == "trade"}
     held, keep, trades, drops = {}, {}, [], []
     for row in rows:
         if row[0] != "PUBLIC" or row[2] not in ("roster", "swap", "disabled"):
             continue
         _, step, kind, *data = row
+        if kind == "roster" and step in ordinary:
+            continue
         if step not in confirmed or step not in actions:
             raise ValueError(f"Unconfirmed evidence at {step}")
         if kind == "disabled":

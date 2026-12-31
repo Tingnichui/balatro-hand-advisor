@@ -36,7 +36,7 @@ def run(case):
         header += "\nFAST="+("true" if args.fast else "false")
         header += "\nTRACE="+("true" if args.trace else "false")
         header += "\nEVIDENCE="+("true" if args.evidence else "false")
-        header += "\nLATE_SHOPS="+("true" if args.late_shops else "false")
+        header += "\nSHOP_FROM="+str(args.shop_from or 0)
         header += "\nFRAME_GC="+("true" if args.frame_gc else "false")
         script = root / "case.lua"
         script.write_text(header+"\n"+(HERE/"core_case.lua").read_text("utf8"),encoding="utf8")
@@ -103,7 +103,7 @@ def batch(args):
         shutil.copyfile(args.mod,frozen)
         digest=hashlib.sha256(frozen.read_bytes()).hexdigest()
         report=dict(build=digest,frame_gc=not args.fast or args.frame_gc,fast=args.fast,seeds=seeds,runs=rows,jobs=args.jobs,holdout=args.holdout,
-                    trace=bool(args.trace),evidence=args.evidence,late_shops=args.late_shops)
+                    trace=bool(args.trace),evidence=args.evidence,late_shops=bool(args.shop_from),shop_from=args.shop_from)
         if args.trace:
             (args.trace/"build.txt").write_text(digest,encoding="ascii")
         args.mod=frozen
@@ -141,13 +141,15 @@ if __name__=="__main__":
     parser.add_argument("--report",type=Path)
     parser.add_argument("--trace",type=Path,help="New directory for per-seed decision logs")
     parser.add_argument("--evidence",action="store_true",help="Include public cards, offers and available alternative")
-    parser.add_argument("--late-shops",action="store_true",help="Record public joker comparisons from ante 6")
+    shops=parser.add_mutually_exclusive_group()
+    shops.add_argument("--late-shops",dest="shop_from",action="store_const",const=6,help="Same as --shop-from 6")
+    shops.add_argument("--shop-from",type=int,choices=range(1,9),help="Trace public joker comparisons from this ante")
     parser.add_argument("--holdout",nargs="?",const="holdout7.txt",
                         choices=sorted(p.name for p in HERE.glob("holdout*.txt")))
     parser.add_argument("--frame-gc",action="store_true",help="Use the legacy synthetic GC clock for comparison")
     args=parser.parse_args()
-    if args.late_shops and not args.evidence:
-        parser.error("--late-shops requires --evidence")
+    if args.shop_from and not args.evidence:
+        parser.error("Shop comparisons require --evidence")
     if args.evidence and not args.trace:
         parser.error("--evidence requires --trace")
     args.game=args.game.resolve(strict=True)
