@@ -98,6 +98,10 @@ python -B analysis/replay.py "$run.json" $run "$run.md" --before analysis/summit
 
 底注 8 遇到绯红之心时，`--evidence` 还会记录公开小丑状态、交易筛选和每步失效位置。可运行 `python -B analysis/heart.py local/heart-review1/LXQLDQUC.tsv` 筛查该局可负担的替换，传入 `--all` 展开全部可负担项。请将路径换成实际的日志。正差值表示模型预测增加，须与真实成交和过关结果分开看。`replay.py` 对含 `phases` 的报告按游戏状态汇总帧数、耗时和其中等待确认的部分。
 
+需要对照底注 6 以后的商店时，给隔离命令加上 `--late-shops --evidence` 和 `--trace`。用同一构建的普通公开日志核对，运行 `python -B analysis/late_shops.py local/violet-clock14 local/heart-new100 local/shops.csv` 可导出逐步对照表。前两个路径分别是补采和基线目录，按实际路径替换。绯红之心仍使用专用记录。
+
+快速模式在垃圾回收期间使用真实计时。`--frame-gc` 可复现此前的帧内固定时钟，供测试器性能对照。14 局双进程对照从 466.81 秒降至 279.96 秒，操作、结算和帧数一致。详见源码仓库的 `analysis/vessel_fish.md`。该计时调整只影响隔离测试，不改变正常游戏速度。
+
 给 `replay.py` 同时传入 `--before` 和 `--before-traces` 可检查两批全部有终局记录的配对，包括胜负相同的局。对照要求各自的日志目录有匹配的 `build.txt`。另可离线汇总同一构建、相同速度模式的不同种子组，需保留本机逐局日志。
 
 ```powershell

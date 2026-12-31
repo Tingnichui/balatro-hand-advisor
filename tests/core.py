@@ -49,6 +49,25 @@ lua.execute((root/'tests/strategy.lua').read_text(encoding='utf8'))
 # Exercise the isolated trace hook without starting the engine.
 case=(root/'analysis/core_case.lua').read_text(encoding='utf8')
 lua.compile(case)
+clock_hook=case[case.index("local tick=love.timer.getTime"):case.index("local function step()")]
+lua.execute("""
+for _,variant in ipairs({{true,false,true}, {true,true,false}, {false,false,false}}) do
+    local FAST,FRAME_GC,real=unpack(variant)
+    local EVIDENCE=true
+    local calls=0
+    local love={timer={getTime=function() calls=calls+1 return calls end}}
+    local G={E_MANAGER={update=function() assert(love.timer.getTime()==42) end}}
+    local nuGC=function()
+        local a,b=love.timer.getTime(),love.timer.getTime()
+        assert((b>a)==real)
+    end
+""" + clock_hook + """
+    clock=42
+    nuGC()
+    G.E_MANAGER:update()
+    assert(love.timer.getTime()==42 and gcTime>0 and eventTime>0)
+end
+""")
 hook=case[case.index("if TRACE then"):case.index('assert(loadstring(source,"advisor"))')]
 lua.execute("local source,n=...; TRACE=true; EVIDENCE=true\n"+hook+"\nassert(loadstring(source))()",
             mod.replace("modules['src.runtime'].install()", "_CORE=modules"))

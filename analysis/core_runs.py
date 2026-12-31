@@ -36,6 +36,8 @@ def run(case):
         header += "\nFAST="+("true" if args.fast else "false")
         header += "\nTRACE="+("true" if args.trace else "false")
         header += "\nEVIDENCE="+("true" if args.evidence else "false")
+        header += "\nLATE_SHOPS="+("true" if args.late_shops else "false")
+        header += "\nFRAME_GC="+("true" if args.frame_gc else "false")
         script = root / "case.lua"
         script.write_text(header+"\n"+(HERE/"core_case.lua").read_text("utf8"),encoding="utf8")
         proc = subprocess.run([sys.executable,"-u",str(HERE/"seed_worker.py"),folder,str(script)],
@@ -63,8 +65,8 @@ def run(case):
         phases={}
         for line in output.splitlines():
             if line.startswith("PHASE\t"):
-                _,name,frames,seconds,waiting,wait_seconds=line.split("\t")
-                phases[name]=dict(frames=int(frames),seconds=float(seconds),
+                _,name,frames,seconds,waiting,wait_seconds,gc,events=line.split("\t")
+                phases[name]=dict(frames=int(frames),seconds=float(seconds),gc_s=float(gc),event_s=float(events),
                                   waiting=int(waiting),wait_seconds=float(wait_seconds))
         return dict(seed=seed,identity=identity,deck=run[1],stake=int(run[2]),ante=int(run[3]),
                     blind=run[4],score=float(run[5]),target=float(run[6]),money=float(run[7]),
@@ -100,8 +102,8 @@ def batch(args):
         frozen=Path(folder)/"advisor.lua"
         shutil.copyfile(args.mod,frozen)
         digest=hashlib.sha256(frozen.read_bytes()).hexdigest()
-        report=dict(build=digest,fast=args.fast,seeds=seeds,runs=rows,jobs=args.jobs,holdout=args.holdout,
-                    trace=bool(args.trace),evidence=args.evidence)
+        report=dict(build=digest,frame_gc=not args.fast or args.frame_gc,fast=args.fast,seeds=seeds,runs=rows,jobs=args.jobs,holdout=args.holdout,
+                    trace=bool(args.trace),evidence=args.evidence,late_shops=args.late_shops)
         if args.trace:
             (args.trace/"build.txt").write_text(digest,encoding="ascii")
         args.mod=frozen
@@ -139,9 +141,13 @@ if __name__=="__main__":
     parser.add_argument("--report",type=Path)
     parser.add_argument("--trace",type=Path,help="New directory for per-seed decision logs")
     parser.add_argument("--evidence",action="store_true",help="Include public cards, offers and available alternative")
+    parser.add_argument("--late-shops",action="store_true",help="Record public joker comparisons from ante 6")
     parser.add_argument("--holdout",nargs="?",const="holdout7.txt",
                         choices=sorted(p.name for p in HERE.glob("holdout*.txt")))
+    parser.add_argument("--frame-gc",action="store_true",help="Use the legacy synthetic GC clock for comparison")
     args=parser.parse_args()
+    if args.late_shops and not args.evidence:
+        parser.error("--late-shops requires --evidence")
     if args.evidence and not args.trace:
         parser.error("--evidence requires --trace")
     args.game=args.game.resolve(strict=True)

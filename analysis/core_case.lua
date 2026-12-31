@@ -30,11 +30,12 @@ if TRACE then
     if EVIDENCE then
         -- Capture the last completed evaluation, even when the pilot pauses before requesting.
         source,n=source:gsub('if best then%s+best.reason=key%(best.card%)',
-            'BHA_review(v,p,reserve,upgrade,value,top) %0')
+            'BHA_review(v,p,reserve,upgrade,value,top,bank) %0')
         assert(n==1,"missing shop review hook")
-        function BHA_review(v,p,reserve,upgrade,value,top)
+        function BHA_review(v,p,reserve,upgrade,value,top,bank)
             review=nil
-            if p.ante~=8 or p.boss~="bl_final_heart" then return end
+            local heart=p.ante==8 and p.boss=="bl_final_heart"
+            if not heart and not (LATE_SHOPS and p.ante>=6) then return end
             local market,eval=_CORE["src.market"],_CORE["src.evaluate"]
             local function key(c) return c.config.center.key end
             local held={}
@@ -47,6 +48,11 @@ if TRACE then
             review={{"roster",v.jokers.config.card_limit,reserve,p.target,table.concat(held,",")}}
             local function compare(row,offer,slot,cash,reason,gain)
                 local near=eval.forecast(p,row)
+                if not heart then
+                    review[#review+1]={"trade",offer,slot,cash,reason,gain,math.floor(near.now),
+                        near.route,near.backup,near.target,p.ante,p.boss,p.reserve}
+                    return
+                end
                 local boss=setmetatable({beforeBoss=true,inShop=false,cash=cash},{__index=p})
                 local scores={}
                 for i,j in ipairs(row) do
@@ -77,8 +83,10 @@ if TRACE then
                                 gain=upgrade(c,j)
                                 local before=cash+c.cost
                                 local interest=p.finish and 0 or eval.cash(v.GAME,before)-eval.cash(v.GAME,cash)-c.cost
-                                reason=j and gain<=2 and "threshold" or gain-interest-c.cost/4<top and "outbid"
-                                    or gain-interest-c.cost/4<=0 and "price" or "competitive"
+                                local net=gain-interest-c.cost/4
+                                local penalty=cash<bank and 6 or 0
+                                reason=j and gain<=2 and "threshold" or net<=0 and "price"
+                                    or net<=penalty and "bank" or net-penalty<top and "outbid" or "competitive"
                             end
                             local row={unpack(p.row)}
                             if j then table.remove(row,i) end
@@ -229,7 +237,27 @@ G.SETTINGS.tutorial_progress={completed_parts={},forced_shop={}}
 local tick=love.timer.getTime
 local clock=0
 local planning=0
-love.timer.getTime=function()return clock end
+local function simulated() return clock end
+love.timer.getTime=simulated
+-- A frozen frame clock never reaches the engine's real-time GC budget.
+-- Limit the real clock to that call. Leave the event and planner clocks alone.
+local gcTime,eventTime=0,0
+local gc=nuGC
+function nuGC(...)
+    local start=tick()
+    if FAST and not FRAME_GC then love.timer.getTime=tick end
+    gc(...)
+    love.timer.getTime=simulated
+    gcTime=gcTime+tick()-start
+end
+if EVIDENCE then
+    local update=G.E_MANAGER.update
+    function G.E_MANAGER:update(...)
+        local start=tick()
+        update(self,...)
+        eventTime=eventTime+tick()-start
+    end
+end
 local function step()
     local dt=FAST and clock>3 and 0.049 or 0.03
     clock=clock+dt
@@ -257,6 +285,7 @@ G:start_run({seed=SEED,stake=1})
 for i=1,65 do step() end
 love.keypressed("f10")
 planning=0
+gcTime,eventTime=0,0
 local loopStart,advisor=tick(),0
 local maxStep,times=0,{}
 local phases={}
@@ -264,6 +293,7 @@ for i=1,180000 do
     local phase=G.STATE
     local checking=_TESTP.check~=nil
     local start=tick()
+    local beforeGC,beforeEvents=gcTime,eventTime
     local probing=not _TESTP.probed
     step()
     advisor=advisor+(_TESTP.lastStep or 0)
@@ -272,6 +302,8 @@ for i=1,180000 do
     if EVIDENCE then
         local bucket=phases[phase] or {frames=0,seconds=0,waiting=0,waitSeconds=0}
         phases[phase]=bucket
+        bucket.gc=(bucket.gc or 0)+(gcTime-beforeGC)
+        bucket.events=(bucket.events or 0)+(eventTime-beforeEvents)
         bucket.frames,bucket.seconds=bucket.frames+1,bucket.seconds+elapsed
         if checking then
             bucket.waiting,bucket.waitSeconds=bucket.waiting+1,bucket.waitSeconds+elapsed
@@ -283,7 +315,7 @@ end
 print("LOOP_SECONDS",tick()-loopStart,advisor,planning)
 for name,id in pairs(G.STATES) do
     local b=phases[id]
-    if b then print("PHASE",name,b.frames,b.seconds,b.waiting,b.waitSeconds) end
+    if b then print("PHASE",name,b.frames,b.seconds,b.waiting,b.waitSeconds,b.gc,b.events) end
 end
 local p=_TESTP
 if TRACE then

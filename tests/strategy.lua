@@ -140,6 +140,33 @@ assert(evaluation.synergy({burglar,summit})>evaluation.synergy({burglar,joker("j
 G.jokers.cards={summit}
 blind.chips=10000
 local tactics=core["src.tactics"]
+do
+    -- Use the same public book with different hidden cards and draw order.
+    local function fish(reverse, drops)
+        local v=setmetatable({STATE=2,STATES={BLIND_SELECT=2,SELECTING_HAND=1},
+            STATE_COMPLETE=true,hand={cards={}},playing_cards=hand,jokers={cards={j}},
+            deck={cards={}}},{__index=G})
+        for _,c in ipairs(hand) do c.config={center={key="c_base"}} c.facing="front" end
+        local observer=core["src.game"].new()
+        observer.read(v)
+        local a,b,c,d=hand[5],hand[6],hand[7],hand[8]
+        if reverse then a,b,c,d=d,c,b,a end
+        v.STATE=1
+        v.hand.cards={hand[1],hand[2],hand[3],hand[4],a,b}
+        v.deck.cards={c,d}
+        a.facing,b.facing="back","back"
+        g.current_round.discards_left=drops
+        local view,token=observer.read(v)
+        assert(view.hidden==2)
+        local worlds=assert(observer.worlds(token,v,8))
+        local move=assert(tactics.choose(v,nil,worlds))
+        a.facing,b.facing="front","front"
+        return move.kind..table.concat(move.slots,",")..tostring(move.score)
+    end
+    blind.name,blind.disabled="The Fish",false
+    for _,drops in ipairs({0,2}) do assert(fish(false,drops)==fish(true,drops)) end
+    blind.name,blind.disabled="The Mouth",true
+end
 local redraw=tactics.choose(G)
 assert(redraw.kind=="discard" and #redraw.slots==1 and redraw.reason=="Mystic Summit")
 for _,i in ipairs(redraw.alternative.slots) do assert(i~=redraw.slots[1]) end

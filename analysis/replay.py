@@ -146,11 +146,13 @@ def trace_diff(previous, data, before, after):
 def phase_report(rows):
     totals = defaultdict(Counter)
     count = 0
+    profiled = True
     for row in rows:
         if not row.get("phases"):
             continue
         count += 1
         for name, phase in row["phases"].items():
+            profiled = profiled and "gc_s" in phase and "event_s" in phase
             if not (0 <= phase["waiting"] <= phase["frames"] and
                     0 <= phase["wait_seconds"] <= phase["seconds"]):
                 raise ValueError(f"Invalid confirmation timing for {name}")
@@ -162,6 +164,11 @@ def phase_report(rows):
     for name, phase in sorted(totals.items(), key=lambda item: -item[1]["seconds"]):
         result.append(f"| {name} | {phase['frames']} | {phase['seconds']:.2f} | "
                       f"{phase['waiting']} | {phase['wait_seconds']:.2f} |")
+    if profiled:
+        gc = sum(p["gc_s"] for p in totals.values())
+        events = sum(p["event_s"] for p in totals.values())
+        result += ["", f"帧内垃圾回收函数累计 {gc:.2f} 秒，事件管理器更新累计 {events:.2f} 秒。"
+                   "两者均已计入上表，可能与等待确认重叠。"]
     return result + [""]
 
 

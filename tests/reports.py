@@ -13,6 +13,7 @@ from losses import coverage, review
 from core_runs import timed_run
 from refresh import candidate
 from heart import review as heart_review
+from late_shops import entries
 
 
 def batch(n=100):
@@ -24,11 +25,27 @@ def batch(n=100):
 
 
 class Reports(unittest.TestCase):
+    def test_late_shop_requires_identical_confirmed_actions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            before, after = Path(folder)/"before.tsv", Path(folder)/"after.tsv"
+            action = "PUBLIC\t1\tshop\t5\tj_half@5\t\t\nACTION\t1\tleave\t4\t0\t0\t-\t-\tleave\nACK\t1\n"
+            detail = ("PUBLIC\t1\troster\t1\t0\t300\tj_joker/1/-/4/1/0\n"
+                      "PUBLIC\t1\ttrade\t-\t0\t4\tkeep\t0\t450\tPair\tFlush\t300\t6\tbl_eye\t0\n"
+                      "PUBLIC\t1\ttrade\t1/j_half\t1\t0\tbank\t3\t500\tPair\tFlush\t300\t6\tbl_eye\t0\n")
+            before.write_text(action)
+            after.write_text(detail+action)
+            self.assertEqual(list(entries(after, before))[0][-6:], ["1/j_half","1","0","bank","500","300"])
+            before.write_text(action.replace("leave", "roll"))
+            with self.assertRaisesRegex(ValueError, "changed trace"):
+                list(entries(after, before))
+
     def test_confirmation_time_is_a_subset(self):
         phase = dict(frames=5, seconds=1.5, waiting=2, wait_seconds=0.75)
         row = dict(phases={"SHOP": phase})
         self.assertEqual(phase_report([{}]), [])
         self.assertIn("| SHOP | 10 | 3.00 | 4 | 1.50 |", phase_report([row, {}, row]))
+        phase.update(gc_s=0.2, event_s=0.5)
+        self.assertIn("0.40", phase_report([row, row])[-2])
         phase["waiting"] = 6
         with self.assertRaises(ValueError):
             phase_report([row])
