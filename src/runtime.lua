@@ -154,12 +154,17 @@ local function submit(v,p,a)
     p.sent,p.action=p.time,kind
 end
 
+-- Yield between evaluations, never midway through a card effect.
+local sliceSeconds=0.002
 local function handJob(v,p,view,token)
+    local deadline
+    local function expired() return p.clock()>=deadline end
     if not view.blocked then
         local job,why=p.observer.start(token,16)
         if not job then return nil,why end
         return function()
-            local r,status=job.step(1500)
+            deadline=p.clock()+sliceSeconds
+            local r,status=job.step(4096,expired)
             if not r then return nil,status end
             local d=r.decision
             local a=d.best
@@ -178,10 +183,14 @@ local function handJob(v,p,view,token)
         local work=0
         return tactics.choose(v,function()
             work=work+1
-            if work%24==0 then coroutine.yield(nil,"pending") end
+            if work>=24 or expired() then
+                work=0
+                coroutine.yield(nil,"pending")
+            end
         end,worlds,function() return p.observer.worlds(token,v,4) end)
     end)
     return function()
+        deadline=p.clock()+sliceSeconds
         local ok,a,status=coroutine.resume(thread)
         if not ok then error(a) end
         return a,status
@@ -283,6 +292,7 @@ function runtime.install()
         end
     end
     local clock=love.timer.getTime
+    p.clock=clock
     p.slowest=0
     local step,draw,key,mouse=love.update,love.draw,love.keypressed,love.mousepressed
     love.update=function(dt)

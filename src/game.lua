@@ -165,11 +165,13 @@ local function snapshot(live, book)
     return view
 end
 
-local function equal(a, b)
+-- The selection belongs to the live overlay, not the search key. Only skip it
+-- at the snapshot root. Forced selections are tracked separately in effects.
+local function equal(a, b, ignore)
     if type(a) ~= "table" then return a == b end
     if type(b) ~= "table" then return false end
-    for k, v in pairs(a) do if not equal(v, b[k]) then return false end end
-    for k in pairs(b) do if a[k] == nil then return false end end
+    for k, v in pairs(a) do if k ~= ignore and not equal(v, b[k]) then return false end end
+    for k in pairs(b) do if k ~= ignore and a[k] == nil then return false end end
     return true
 end
 
@@ -201,7 +203,7 @@ function game.new()
             or state == states.ROUND_EVAL then
             book = nil
         end
-        if not equal(previous, view) then revision = revision + 1 end
+        if not equal(previous, view, "selected") then revision = revision + 1 end
         previous = view
         return view, revision
     end

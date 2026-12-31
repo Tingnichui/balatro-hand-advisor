@@ -51,11 +51,19 @@ for i, c in ipairs(all) do c.sort_id = 100-i end
 local again, sameToken = observer.read(live)
 assert(same(view, again) and sameToken == token and same(answer, game.evaluate(again)))
 
--- D14: changes invalidate the old result even if the same cards come back.
+-- A click updates the selected score without invalidating an in-flight job.
+local pending=assert(observer.start(token))
+assert(select(2,pending.step(1))=="pending")
 all[1].highlighted, all[2].highlighted = true, true
 local selected, selection = observer.read(live)
-assert(game.selectedScore(selected) == 52 and not observer.current(token))
+assert(game.selectedScore(selected) == 52 and selection==token)
 assert(not view.selected[1] and observer.current(selection))
+local resumed,status
+repeat resumed,status=pending.step(17) until status~="pending"
+assert(same(resumed,answer))
+all[1].highlighted=false
+assert(select(2,observer.read(live))==token)
+-- D14: physical reordering still invalidates the plan.
 live.hand.cards[1],live.hand.cards[2] = all[2],all[1]
 local moved, position = observer.read(live)
 assert(not observer.current(selection) and view.hand[1] == "8H" and moved.hand[1] == "8C")

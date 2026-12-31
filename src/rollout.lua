@@ -308,20 +308,23 @@ function rollout.start(view, samples, current)
     if #view.hand > 12 then return nil, "large_hand" end
     samples = samples or 16
     assert(samples > 0 and samples % 1 == 0)
-    local remaining
+    local remaining, expired
     local function tick()
-        if remaining == 0 then coroutine.yield() end
+        -- Amortize clock reads across cheap scoring checkpoints.
+        if remaining == 0 or (expired and remaining % 64 == 0 and expired()) then
+            coroutine.yield()
+        end
         remaining = remaining - 1
     end
     local thread = coroutine.create(function() return search(view, samples, tick) end)
     local job = {}
     function job.cancel() thread = nil end
-    function job.step(quota)
+    function job.step(quota, timeUp)
         if not thread or (current and not current()) then
             job.cancel()
             return nil, "cancelled"
         end
-        remaining = quota or 512
+        remaining, expired = quota or 512, timeUp
         assert(remaining > 0 and remaining % 1 == 0)
         local ok, result, reason = coroutine.resume(thread)
         if not ok then error(result) end

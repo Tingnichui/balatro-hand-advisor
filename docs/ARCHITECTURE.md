@@ -209,7 +209,7 @@ print(move.kind, table.concat(move.slots, ","), move.hits, move.cases)
 
 ### 第二阶段：只读观察
 
-[game.lua](../src/game.lua) 负责读取单局界面。每局创建一个 `game.new()`，用 `observer.read(G)` 返回独立快照和代次。只在稳定选牌阶段返回快照。玩家调整选择、牌序、局面或离开可操作状态时，下一次读取使旧代次失效，可用 `observer.current(token)` 检查。它不提交动作，不处理交易确认。
+[game.lua](../src/game.lua) 负责读取单局界面。每局创建一个 `game.new()`，用 `observer.read(G)` 返回独立快照和代次。只在稳定选牌阶段返回快照。普通选牌和取消选牌只更新快照中的选择与界面标记，保留搜索代次。玩家调整牌序、强制选牌或其他局面变化、离开可操作状态时，下一次读取使旧代次失效，可用 `observer.current(token)` 检查。它不提交动作，不处理交易确认。
 
 - 选盲注时从玩家可查看的完整牌组记录无序牌面数量，另记可见小丑集合。进入关内只读剩余牌堆的张数。可见牌首次出现时扣除一次，内部对象引用只用于这一步去重。快照中没有对象引用、内部编号或种子。
 - 背面牌只记为 `?`。未知集合包含未揭示手牌、未确认去向的牌和待抽牌。`unresolved` 是无法从当前明牌与剩余张数解释的位置数，不能把它当成已知弃牌身份。换盲注重建记录。续局无初始记录、牌组发生无法跟踪的改变时暂停求解。
@@ -224,7 +224,7 @@ print(move.kind, table.concat(move.slots, ","), move.hits, move.cases)
 3. 五张以内比较全部首步。更大手牌按动作、张数和暗牌数分组，各选一个代表。初选全败就用同批样本补查剩余首步。用 `#decision.options` 和 `decision.candidateCount` 区分已查和全部候选。后续按可见牌型选择，优先尝试达标或保留强牌换掉其余牌。这个策略可能错过更好的路线。
 4. `evidence="sampled"` 时，`hits/cases` 只表示该策略在样本中的达标比例。全败返回 `inconclusive=true`。只有精确搜索可以给出 `no_win=true`。
 
-在仓库根目录独立运行 `lua tests/decision.lua`、`lua tests/observer.lua` 和 `lua tests/rollout.lua`。离线同步调用使用 `game.evaluate(view)`。分帧调用时每帧先读取局面，代次变化就取消上个任务。用 `observer.start(token)` 创建任务，每帧调用一次 `job.step(512)`，预算单位是计算检查点。返回 `pending` 时继续，过期返回 `cancelled`，也可调用 `job.cancel()`。实际每帧耗时仍需实机测量。
+在仓库根目录独立运行 `lua tests/decision.lua`、`lua tests/observer.lua` 和 `lua tests/rollout.lua`。离线同步调用使用 `game.evaluate(view)`。分帧调用时每帧先读取局面，代次变化就取消上个任务。用 `observer.start(token)` 创建任务，每帧调用一次 `job.step(512)`，预算单位是计算检查点。返回 `pending` 时继续，过期返回 `cancelled`，也可调用 `job.cancel()`。游戏内每次恢复搜索以 2 毫秒为软预算。普通搜索每 64 个检查点读一次时钟，最多 4096 个检查点。特殊效果每次评估后检查，最多 24 次。单次评估、垃圾回收等仍可能超出预算。
 
 ## 三、逐步扩展同一套判断
 

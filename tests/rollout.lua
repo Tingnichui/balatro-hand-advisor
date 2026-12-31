@@ -111,6 +111,15 @@ local function signature(decision)
 end
 miss.need, miss.hands = 90, 2
 local normal = signature(run(miss))
+-- A time slice may expire before its work quota. The search must resume
+-- without changing the sampled deals or the ranking of any candidate.
+local timed=assert(rollout.start(miss,12))
+local checks=0
+local function expired() checks=checks+1 return checks>1 end
+assert(select(2,timed.step(4096,expired))=="pending" and checks==2)
+local result,state
+repeat result,state=timed.step(4096) until state~="pending"
+assert(signature(result.decision)==normal)
 local original = rules.each
 rules.each = function(n, k, visit)
     local list = {}
