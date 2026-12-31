@@ -60,11 +60,17 @@ def run(case):
                 and int(result[4])>0 and not int(result[5]) and result[6] in ("ended","won","target"))
         if result[6]=="won" and int(result[7])!=8:
             raise RuntimeError("Win without round evaluation")
+        phases={}
+        for line in output.splitlines():
+            if line.startswith("PHASE\t"):
+                _,name,frames,seconds,waiting,wait_seconds=line.split("\t")
+                phases[name]=dict(frames=int(frames),seconds=float(seconds),
+                                  waiting=int(waiting),wait_seconds=float(wait_seconds))
         return dict(seed=seed,identity=identity,deck=run[1],stake=int(run[2]),ante=int(run[3]),
                     blind=run[4],score=float(run[5]),target=float(run[6]),money=float(run[7]),
                     cashouts=int(result[2]),actions=int(result[3]),checked=int(result[4]),
                     mismatches=int(result[5]),status=result[6],state=int(result[7]),passed=passed,
-                    loop_s=loop,advisor_update_s=advisor,fast_planning_s=planning,
+                    loop_s=loop,advisor_update_s=advisor,fast_planning_s=planning,phases=phases,
                     p95=round(float(metrics[2]),3),slowest=round(float(metrics[3]),3))
 
 def timed_run(case):

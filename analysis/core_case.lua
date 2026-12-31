@@ -26,8 +26,69 @@ assert(n==1)
 if TRACE then
     source,n=source:gsub('log%(p,"request",detail%)','BHA_trace(v,p.count,a,detail,describe) %0')
     assert(n==1)
-    local forecast,lastBig
+    local forecast,lastBig,review
     if EVIDENCE then
+        -- Capture the last completed evaluation, even when the pilot pauses before requesting.
+        source,n=source:gsub('if best then%s+best.reason=key%(best.card%)',
+            'BHA_review(v,p,reserve,upgrade,value,top) %0')
+        assert(n==1,"missing shop review hook")
+        function BHA_review(v,p,reserve,upgrade,value,top)
+            review=nil
+            if p.ante~=8 or p.boss~="bl_final_heart" then return end
+            local market,eval=_CORE["src.market"],_CORE["src.evaluate"]
+            local function key(c) return c.config.center.key end
+            local held={}
+            for i,j in ipairs(p.row) do
+                if j.facing~="front" then return end
+                local a=j.ability
+                held[i]=table.concat({key(j),j.sell_cost,j.edition and j.edition.type or "-",
+                    a.mult or 0,a.x_mult or 1,type(a.extra)=="table" and a.extra.chips or 0},"/")
+            end
+            review={{"roster",v.jokers.config.card_limit,reserve,p.target,table.concat(held,",")}}
+            local function compare(row,offer,slot,cash,reason,gain)
+                local near=eval.forecast(p,row)
+                local boss=setmetatable({beforeBoss=true,inShop=false,cash=cash},{__index=p})
+                local scores={}
+                for i,j in ipairs(row) do
+                    row[i]={facing="back"}
+                    local main,backup,a,b=eval.route(boss,nil,row)
+                    row[i]=j
+                    scores[i]=table.concat({main,math.floor(a*p.turns),backup,math.floor(b*p.turns)},"/")
+                end
+                review[#review+1]={"swap",offer,slot,cash,reason,gain,math.floor(near.now),
+                    near.route,near.backup,table.concat(scores,",")}
+            end
+            compare({unpack(p.row)},"-",0,p.cash,"keep",0)
+            for index,c in ipairs(v.shop_jokers.cards) do
+                if c.facing=="front" and c.ability.set=="Joker" then
+                    local fits=market.fits(v.jokers,c)
+                    for i=0,#p.row do
+                        local j=p.row[i]
+                        if (not j and fits) or (j and not j.ability.eternal and j:can_sell_card()
+                            and market.fits(v.jokers,c,j)) then
+                            local cash=p.cash+(j and j.sell_cost or 0)-c.cost
+                            local funds=(j and market.afterSale(v.GAME,j) or p.cash-(v.GAME.bankrupt_at or 0))-c.cost
+                            local reason,gain="-",0
+                            if funds<0 then reason="funds"
+                            elseif value(c,p)<=0 then reason="value"
+                            elseif j and (fits or j.edition and j.edition.negative) then reason="protected"
+                            elseif (j and funds or math.max(0,p.cash)-c.cost)<reserve then reason="reserve"
+                            else
+                                gain=upgrade(c,j)
+                                local before=cash+c.cost
+                                local interest=p.finish and 0 or eval.cash(v.GAME,before)-eval.cash(v.GAME,cash)-c.cost
+                                reason=j and gain<=2 and "threshold" or gain-interest-c.cost/4<top and "outbid"
+                                    or gain-interest-c.cost/4<=0 and "price" or "competitive"
+                            end
+                            local row={unpack(p.row)}
+                            if j then table.remove(row,i) end
+                            row[#row+1]=c
+                            compare(row,index.."/"..key(c),i,cash,reason,gain)
+                        end
+                    end
+                end
+            end
+        end
         -- Reuse the exact forecast that priced the shop, without another evaluation.
         source,n=source:gsub('return {kind="leave",reason="save interest"}',
             'BHA_forecast(p,base,danger) %0')
@@ -61,9 +122,17 @@ if TRACE then
             end
         end
         if EVIDENCE and v.STATE==v.STATES.SELECTING_HAND then
+            if g.blind.name=="Crimson Heart" then
+                local off={}
+                for i,j in ipairs(v.jokers.cards) do
+                    if j.facing=="front" and j.debuff then off[#off+1]=i.."/"..j.config.center.key end
+                end
+                print("PUBLIC",id,"disabled",table.concat(off,","))
+            end
             print("PUBLIC",id,"hand",g.current_round.hands_left,g.current_round.discards_left,
                 visible(v.hand,true),a.alternative and describe(a.alternative) or "-")
         elseif EVIDENCE and v.STATE==v.STATES.SHOP then
+            for _,r in ipairs(review or {}) do print("PUBLIC",id,unpack(r)) end
             if lastBig and lastBig.ante==g.round_resets.ante and (g.round_resets.blind_states or {}).Big=="Defeated" then
                 print("PUBLIC",id,"big",lastBig.ante,lastBig.used,lastBig.total,tostring(lastBig.used*4>=lastBig.total*3))
             end
@@ -72,7 +141,7 @@ if TRACE then
             if k=="leave" and forecast then print("PUBLIC",id,"forecast",unpack(forecast)) end
         end
         if k=="leave" or k=="blind" or k=="skip" then lastBig=nil end
-        forecast=nil
+        forecast,review=nil,nil
         if k=="blind" then entering=true end
         if entering and (k=="play" or k=="discard") then
             local row={}
@@ -190,16 +259,32 @@ love.keypressed("f10")
 planning=0
 local loopStart,advisor=tick(),0
 local maxStep,times=0,{}
+local phases={}
 for i=1,180000 do
+    local phase=G.STATE
+    local checking=_TESTP.check~=nil
     local start=tick()
     local probing=not _TESTP.probed
     step()
     advisor=advisor+(_TESTP.lastStep or 0)
-    maxStep=math.max(maxStep,tick()-start)
+    local elapsed=tick()-start
+    maxStep=math.max(maxStep,elapsed)
+    if EVIDENCE then
+        local bucket=phases[phase] or {frames=0,seconds=0,waiting=0,waitSeconds=0}
+        phases[phase]=bucket
+        bucket.frames,bucket.seconds=bucket.frames+1,bucket.seconds+elapsed
+        if checking then
+            bucket.waiting,bucket.waitSeconds=bucket.waiting+1,bucket.waitSeconds+elapsed
+        end
+    end
     if not (probing and _TESTP.probed) then times[#times+1]=_TESTP.lastStep or 0 end
     if not _TESTP.on or _TESTP.clears>=LIMIT then break end
 end
 print("LOOP_SECONDS",tick()-loopStart,advisor,planning)
+for name,id in pairs(G.STATES) do
+    local b=phases[id]
+    if b then print("PHASE",name,b.frames,b.seconds,b.waiting,b.waitSeconds) end
+end
 local p=_TESTP
 if TRACE then
     for line in fs.lines("advisor-core.tsv") do

@@ -143,6 +143,28 @@ def trace_diff(previous, data, before, after):
             "操作包含资金、分数和描述，仅列首处差异，不能据此判定败因。", "", *changes, ""]
 
 
+def phase_report(rows):
+    totals = defaultdict(Counter)
+    count = 0
+    for row in rows:
+        if not row.get("phases"):
+            continue
+        count += 1
+        for name, phase in row["phases"].items():
+            if not (0 <= phase["waiting"] <= phase["frames"] and
+                    0 <= phase["wait_seconds"] <= phase["seconds"]):
+                raise ValueError(f"Invalid confirmation timing for {name}")
+            totals[name].update(phase)
+    if not count:
+        return []
+    result = [f"帧开始时的游戏状态，覆盖 {count} 局。等待确认是总耗时的子集，包含引擎和助手处理。", "",
+              "| 状态 | 帧数 | 累计秒 | 等待确认帧数 | 等待确认秒 |", "|---|---:|---:|---:|---:|"]
+    for name, phase in sorted(totals.items(), key=lambda item: -item[1]["seconds"]):
+        result.append(f"| {name} | {phase['frames']} | {phase['seconds']:.2f} | "
+                      f"{phase['waiting']} | {phase['wait_seconds']:.2f} |")
+    return result + [""]
+
+
 def report(data, traces, previous=None, before_traces=None):
     digest = traces / "build.txt"
     if digest.exists():
@@ -170,6 +192,7 @@ def report(data, traces, previous=None, before_traces=None):
             output += [f"分段计时覆盖 {len(rows)} 局。按进程累计，主循环外 {outside:.2f} 秒，"
                        f"助手更新 {update:.2f} 秒，快速模式追加推演 {planning:.2f} 秒，"
                        f"循环其余部分 {loop-update-planning:.2f} 秒。并行时不能与批次墙钟直接比较。",""]
+        output += phase_report(rows)
     if previous:
         changes = compare(previous, data)
         flips = changes["ended","won"] + changes["won","ended"]

@@ -1,0 +1,191 @@
+# 白注红牌组复盘 · 066b10bf1de2
+
+共 100 局，通关 49 局，落败 51 局，其余 0 局。核分 4211 手，越界 0 手。验收未通过。
+
+2 个工作线程，已返回 100/100 局，批次墙钟 2979.45 秒，单局中位数 62.59 秒，P95 78.53 秒（含启动、退出和异常局）。
+
+分段计时覆盖 100 局。按进程累计，主循环外 702.18 秒，助手更新 194.96 秒，快速模式追加推演 278.29 秒，循环其余部分 4737.84 秒。并行时不能与批次墙钟直接比较。
+
+帧开始时的游戏状态，覆盖 100 局。等待确认是总耗时的子集，包含引擎和助手处理。
+
+| 状态 | 帧数 | 累计秒 | 等待确认帧数 | 等待确认秒 |
+|---|---:|---:|---:|---:|
+| HAND_PLAYED | 356330 | 1679.24 | 4497 | 54.48 |
+| ROUND_EVAL | 174185 | 811.10 | 5820 | 41.78 |
+| SHOP | 103003 | 590.28 | 15134 | 109.66 |
+| SELECTING_HAND | 32444 | 544.69 | 10703 | 98.89 |
+| DRAW_TO_HAND | 96433 | 462.20 | 12917 | 77.97 |
+| BLIND_SELECT | 57250 | 334.34 | 29024 | 156.05 |
+| TAROT_PACK | 46699 | 234.73 | 907 | 8.59 |
+| PLANET_PACK | 42201 | 229.09 | 1180 | 11.25 |
+| NEW_ROUND | 37494 | 160.17 | 0 | 0.00 |
+| PLAY_TAROT | 16948 | 86.34 | 623 | 5.67 |
+| STANDARD_PACK | 7209 | 40.11 | 262 | 2.64 |
+| SPECTRAL_PACK | 4061 | 20.52 | 304 | 1.80 |
+| BUFFOON_PACK | 3219 | 16.30 | 132 | 1.31 |
+
+商店大盲记录与实际出牌相符 681/681 关，其中用掉至少 75% 出牌次数 181 关。
+
+## 离店预测与下一关
+
+终局记录中 2040 关，匹配 1922 关。首关、缺记录、跳关、重掷 Boss 或目标变化等不匹配。预警取商店实际风险判断，战力比值不代表概率。
+
+| 离店判断 | 通过 | 落败 |
+|---|---:|---:|
+| 未预警 | 1634 | 28 |
+| 已预警 | 237 | 23 |
+
+底注 6～8 同底注大盲直接进入 Boss 且匹配离店预测。按大盲出牌次数占比列出落败数 / 遭遇数。
+
+| 离店判断 | 大盲使用 ≥75% | 大盲使用 <75% |
+|---|---:|---:|
+| 未预警 | 6/37 | 3/84 |
+| 已预警 | 12/22 | 7/61 |
+
+预测战力达到目标 110% 仍落败 32 关。
+
+- 1KF5BHYX · 底注 2 The Fish · Flush · 预测 470.9% · 实得 92.0% · 未预警
+- 2YRYAYDY · 底注 2 The Head · Flush · 预测 333.2% · 实得 92.7% · 未预警
+- 3SBMXKT4 · 底注 6 The Arm · Pair · 预测 113.0% · 实得 80.5% · 未预警
+- 4HBUT6P8 · 底注 3 The Goad · Flush · 预测 355.2% · 实得 82.8% · 未预警
+- 4N6JN8Q7 · 底注 5 The Fish · Straight · 预测 498.9% · 实得 99.7% · 未预警
+- 96AU27CD · 底注 6 The Mouth · Flush · 预测 240.4% · 实得 93.5% · 未预警
+- 97JRQ2HE · 底注 5 The Plant · Pair · 预测 110.0% · 实得 96.9% · 未预警
+- 9E66M51N · 底注 3 The Mark · Flush · 预测 218.0% · 实得 70.5% · 已预警
+- 9FWUD1DN · 底注 6 The Wheel · Pair · 预测 125.4% · 实得 75.7% · 未预警
+- BYJ8QKQR · 底注 5 The Plant · Flush · 预测 140.3% · 实得 71.3% · 未预警
+- C218YKBF · 底注 5 The Tooth · Straight · 预测 266.7% · 实得 84.8% · 未预警
+- D5DNJTTG · 底注 7 The Fish · Pair · 预测 126.4% · 实得 89.0% · 未预警
+- DR1758PE · 底注 5 The Mouth · Two Pair · 预测 206.6% · 实得 57.3% · 未预警
+- DU2G2X5L · 底注 5 The Hook · Two Pair · 预测 176.6% · 实得 65.6% · 未预警
+- EEAVCBNP · 底注 8 Amber Acorn · Pair · 预测 185.1% · 实得 48.4% · 已预警
+- ET9D37GF · 底注 2 Big Blind · Straight · 预测 401.4% · 实得 97.0% · 未预警
+- F34HRQRE · 底注 5 The Eye · Pair · 预测 222.7% · 实得 65.0% · 未预警
+- FHSQW8KH · 底注 6 The Fish · Pair · 预测 113.1% · 实得 52.8% · 未预警
+- LDF98JGT · 底注 7 The Psychic · Pair · 预测 116.7% · 实得 88.2% · 未预警
+- M4Z6GTMN · 底注 2 The Mark · Straight · 预测 202.3% · 实得 94.2% · 未预警
+- M8D8FHWV · 底注 2 The Water · Straight · 预测 349.3% · 实得 91.9% · 未预警
+- Q17LB5V4 · 底注 4 The Plant · Three of a Kind · 预测 178.4% · 实得 70.1% · 未预警
+- Q97AKBCN · 底注 7 The Head · Two Pair · 预测 166.1% · 实得 84.7% · 未预警
+- QRTQEFL7 · 底注 7 The Wall · Flush · 预测 133.7% · 实得 76.7% · 已预警
+- S1EP83UH · 底注 1 The Manacle · Straight · 预测 276.0% · 实得 99.3% · 未预警
+- SFVD552U · 底注 7 Big Blind · Pair · 预测 132.0% · 实得 99.4% · 未预警
+- SQR7ZA99 · 底注 6 The Flint · Flush · 预测 114.4% · 实得 65.8% · 未预警
+- TKX4AEZ1 · 底注 4 The Fish · Flush · 预测 242.1% · 实得 96.5% · 未预警
+- V7SAFS21 · 底注 8 Amber Acorn · Pair · 预测 475.1% · 实得 86.8% · 已预警
+- WGYRXYGF · 底注 6 The Serpent · Pair · 预测 115.5% · 实得 95.7% · 未预警
+- WKPSWNPP · 底注 4 The Water · Flush · 预测 248.2% · 实得 57.8% · 未预警
+- XF9N1UXG · 底注 4 The Goad · Flush · 预测 122.6% · 实得 71.7% · 未预警
+
+以下统计只含正常结束的对局。主力牌型取全局计分次数最多的一种，仅用于分组。消费按已确认交易的标价累计，不抵扣卖牌收入。
+
+buy $6178 · roll $7743 · pack $5542 · voucher $1849
+
+| 底注 | 通过 | 落败 | 通过率 |
+|---|---:|---:|---:|
+| 1 | 99 | 1 | 99.0% |
+| 2 | 94 | 5 | 94.9% |
+| 3 | 92 | 2 | 97.9% |
+| 4 | 88 | 4 | 95.7% |
+| 5 | 79 | 9 | 89.8% |
+| 6 | 72 | 7 | 91.1% |
+| 7 | 61 | 11 | 84.7% |
+| 8 | 49 | 12 | 80.3% |
+
+| Boss | 通过 | 落败 | 通过率 |
+|---|---:|---:|---:|
+| Amber Acorn | 11 | 2 | 84.6% |
+| Cerulean Bell | 11 | 0 | 100.0% |
+| Crimson Heart | 9 | 4 | 69.2% |
+| The Arm | 24 | 1 | 96.0% |
+| The Club | 29 | 0 | 100.0% |
+| The Eye | 15 | 1 | 93.8% |
+| The Fish | 26 | 5 | 83.9% |
+| The Flint | 22 | 1 | 95.7% |
+| The Goad | 35 | 3 | 92.1% |
+| The Head | 27 | 2 | 93.1% |
+| The Hook | 39 | 1 | 97.5% |
+| The House | 27 | 0 | 100.0% |
+| The Manacle | 28 | 1 | 96.6% |
+| The Mark | 30 | 2 | 93.8% |
+| The Mouth | 20 | 2 | 90.9% |
+| The Needle | 21 | 1 | 95.5% |
+| The Ox | 8 | 0 | 100.0% |
+| The Pillar | 33 | 0 | 100.0% |
+| The Plant | 27 | 3 | 90.0% |
+| The Psychic | 35 | 2 | 94.6% |
+| The Serpent | 11 | 1 | 91.7% |
+| The Tooth | 21 | 2 | 91.3% |
+| The Wall | 21 | 3 | 87.5% |
+| The Water | 28 | 3 | 90.3% |
+| The Wheel | 27 | 1 | 96.4% |
+| The Window | 31 | 0 | 100.0% |
+| Verdant Leaf | 10 | 0 | 100.0% |
+| Violet Vessel | 8 | 6 | 57.1% |
+
+| 主力牌型 | 通过 | 落败 | 通过率 |
+|---|---:|---:|---:|
+| Flush | 0 | 5 | 0.0% |
+| Full House | 0 | 1 | 0.0% |
+| High Card | 8 | 3 | 72.7% |
+| Pair | 30 | 30 | 50.0% |
+| Straight | 1 | 5 | 16.7% |
+| Two Pair | 10 | 7 | 58.8% |
+
+## 落败关卡
+
+达成率按实际得分除以目标计算。标签描述观察到的情况，不能直接判定失败原因。
+
+| 种子 | 底注 | 关卡 | 达成率 | 标签 | 弃牌使用 | 出牌与得分 | 初始阵容 |
+|---|---:|---|---:|---|---|---|---|
+| 19CXGKTX | 8 | Crimson Heart | 64.5% | 分数不足 | 0/0 | Pair 3468、Pair 11821、Pair 9810、Pair 10406、Flush 12526、Pair 10822、Straight 5633 | j_mystic_summit,j_card_sharp,j_ramen,j_burglar,j_smiley |
+| 1KF5BHYX | 2 | The Fish | 92.0% | 分数不足 | 1/4 | Full House 960、High Card 16、Pair 451、High Card 45 | j_droll,j_cloud_9,j_walkie_talkie,j_even_steven,j_scary_face |
+| 2YRYAYDY | 2 | The Head | 92.7% | 分数不足 | 0/0 | Pair 396、Straight 228、High Card 99、Straight 202、Two Pair 308、Three of a Kind 151、High Card 99 | j_constellation,j_golden,j_smiley,j_hologram,j_burglar |
+| 3DF3KL88 | 7 | The Needle | 16.3% | 不足一半 | 5/5 | Pair 5712 | j_half,j_blue_joker,j_zany,j_card_sharp,j_banner |
+| 3SBMXKT4 | 6 | The Arm | 80.5% | 分数不足 | 4/4 | Pair 9639、High Card 9490、High Card 9177、Full House 3900 | j_fibonacci,j_gros_michel,j_half,j_abstract,j_banner |
+| 4HBUT6P8 | 3 | The Goad | 82.8% | 分数不足 | 4/4 | Full House 1900、High Card 601、Pair 337、High Card 475 | j_crafty,j_misprint,j_walkie_talkie,j_baron,j_hologram |
+| 4N6JN8Q7 | 5 | The Fish | 99.7% | 差距≤5% | 0/0 | Pair 3794、Pair 3427、Pair 3672、High Card 892、Pair 2937、Pair 2815、Two Pair 4395 | j_gros_michel,j_mystic_summit,j_burglar,j_constellation,j_devious |
+| 8R5ATXZE | 7 | The Water | 49.5% | 不足一半 | 0/0 | Pair 8256、Pair 21420、High Card 1128、High Card 3864 | j_supernova,j_blue_joker,j_card_sharp,j_banner,j_ramen |
+| 96AU27CD | 6 | The Mouth | 93.5% | 分数不足 | 0/0 | High Card 1824、High Card 5328、High Card 5232、High Card 5088、High Card 4998、High Card 5253、High Card 4896、High Card 4800 | j_trousers,j_blue_joker,j_card_sharp,j_burglar,j_ancient |
+| 97JRQ2HE | 5 | The Plant | 96.9% | 差距≤5% | 4/4 | Pair 6839、Pair 4804、Pair 4788、Pair 4884 | j_supernova,j_green_joker,j_mystic_summit,j_ramen,j_walkie_talkie |
+| 9E66M51N | 3 | The Mark | 70.5% | 分数不足 | 4/4 | Straight 660、Two Pair 880、High Card 300、Straight 980 | j_photograph,j_golden,j_popcorn,j_raised_fist,j_baseball |
+| 9FWUD1DN | 6 | The Wheel | 75.7% | 分数不足 | 4/4 | Pair 7306、High Card 5549、High Card 5177、High Card 5208、Pair 7046 | j_fibonacci,j_half,j_runner,j_sly,j_blue_joker |
+| A45P7J3U | 8 | Crimson Heart | 71.0% | 分数不足 | 4/4 | High Card 14541、High Card 16072、High Card 14790、High Card 9580、High Card 16065 | j_abstract,j_supernova,j_gros_michel,j_blue_joker,j_ramen |
+| AP84GMUK | 7 | The Wall | 79.2% | 分数不足 | 5/5 | Two Pair 36864、Pair 29484、Pair 35775、Two Pair 8700 | j_supernova,j_half,j_abstract,j_blackboard,j_banner |
+| BYJ8QKQR | 5 | The Plant | 71.3% | 分数不足 | 5/5 | Pair 3268、Three of a Kind 2120、Straight 3876、Two Pair 4446、Pair 1976 | j_square,j_mystic_summit,j_odd_todd,j_ancient,j_droll |
+| C218YKBF | 5 | The Tooth | 84.8% | 分数不足 | 5/5 | Two Pair 3456、Two Pair 10854、Pair 690、Straight 3658 | j_flash,j_mystic_summit,j_blackboard,j_shortcut,j_card_sharp |
+| D5DNJTTG | 7 | The Fish | 89.0% | 分数不足 | 0/0 | Pair 10920、Pair 12360、High Card 5936、High Card 6215、High Card 5995、Two Pair 14626、High Card 6215 | j_burglar,j_misprint,j_green_joker,j_mystic_summit,j_wily,j_clever |
+| DJNQ8D5V | 8 | Violet Vessel | 87.2% | 分数不足 | 4/4 | Pair 64580、Pair 63129、Pair 69235、Pair 64580 | j_abstract,j_half,j_square,j_banner,j_baseball,j_hologram |
+| DR1758PE | 5 | The Mouth | 57.3% | 分数不足 | 4/4 | Two Pair 12616、Pair 0、High Card 0、High Card 0 | j_gros_michel,j_ramen,j_blue_joker,j_fibonacci,j_mystic_summit |
+| DU2G2X5L | 5 | The Hook | 65.6% | 分数不足 | 4/4 | Pair 4510、Straight 3710、High Card 1560、Pair 2025、Straight 2618 | j_mad,j_blue_joker,j_square,j_ride_the_bus |
+| EEAVCBNP | 8 | Amber Acorn | 48.4% | 不足一半 | 4/4 | Four of a Kind 13515、Straight 9750、Straight 13125、Pair 8514、High Card 3465 | ?,?,?,?,? |
+| ET9D37GF | 2 | Big Blind | 97.0% | 差距≤5% | 4/4 | Flush 648、Pair 80、Pair 180、Pair 256 | j_supernova,j_riff_raff,j_devious,j_ride_the_bus,j_crazy |
+| F34HRQRE | 5 | The Eye | 65.0% | 分数不足 | 0/0 | Two Pair 2406、Pair 1224、Full House 1920、High Card 4804、High Card 0、High Card 0、Flush 3937 | j_blue_joker,j_misprint,j_burglar,j_blackboard,j_constellation |
+| FHSQW8KH | 6 | The Fish | 52.8% | 分数不足 | 5/5 | Pair 8456、Pair 8738、High Card 1117、Pair 2818 | j_mime,j_gros_michel,j_half,j_blackboard,j_ramen |
+| GH1NAK18 | 8 | Crimson Heart | 62.5% | 分数不足 | 4/4 | Pair 18564、Pair 22684、Pair 12054、Pair 9240 | j_misprint,j_green_joker,j_banner,j_half,j_supernova,j_abstract |
+| GUVYWKDB | 8 | Crimson Heart | 42.2% | 不足一半 | 4/4 | Flush 12876、Flush 17127、Three of a Kind 10193、Straight 1965 | j_supernova,j_ramen,j_card_sharp,j_raised_fist,j_half |
+| JH1SX55T | 7 | The Wall | 88.4% | 分数不足 | 4/4 | High Card 24225、Pair 26788、Pair 27360、Pair 31464、Pair 13984 | j_scary_face,j_flash,j_blue_joker,j_banner,j_raised_fist |
+| LC5VVHJW | 5 | Big Blind | 98.0% | 差距≤5% | 4/4 | Pair 4413、Pair 4204、Three of a Kind 3875、Pair 3670 | j_half,j_baron,j_mime,j_blue_joker,j_jolly |
+| LDF98JGT | 7 | The Psychic | 88.2% | 分数不足 | 4/4 | Two Pair 5054、Two Pair 16986、Two Pair 13794、Two Pair 13509、Two Pair 12369 | j_half,j_abstract,j_blue_joker,j_card_sharp,j_square |
+| M4Z6GTMN | 2 | The Mark | 94.2% | 分数不足 | 4/4 | High Card 22、Straight 892、Pair 276、Pair 317 | j_ancient,j_baron |
+| M8D8FHWV | 2 | The Water | 91.9% | 分数不足 | 0/0 | Pair 360、Two Pair 684、Pair 330、High Card 96 | j_supernova,j_cavendish,j_crazy |
+| N2LT7D4X | 6 | The Tooth | 71.8% | 分数不足 | 0/0 | Pair 3614、Pair 5418、Pair 3770、Pair 3562、Two Pair 9240、High Card 1584、High Card 1512 | j_jolly,j_fibonacci,j_mystic_summit,j_sly,j_burglar |
+| N6U4LW8D | 8 | Violet Vessel | 57.0% | 分数不足 | 4/4 | Pair 26208、High Card 32190、Pair 50676、High Card 32412、Pair 29520 | j_abstract,j_half,j_constellation,j_banner,j_blackboard |
+| Q17LB5V4 | 4 | The Plant | 70.1% | 分数不足 | 4/4 | Flush 893、Straight 928、Flush 3656、Pair 554、Pair 980 | j_zany,j_card_sharp,j_ice_cream,j_odd_todd,j_constellation |
+| Q97AKBCN | 7 | The Head | 84.7% | 分数不足 | 5/5 | Two Pair 11968、Pair 5688、Pair 19920、Pair 15840、High Card 5896 | j_mystic_summit,j_card_sharp,j_ice_cream,j_obelisk,j_misprint |
+| QRTQEFL7 | 7 | The Wall | 76.7% | 分数不足 | 0/0 | Flush 14446、High Card 6712、High Card 16461、High Card 16461、High Card 16461、High Card 20447、High Card 16461 | j_abstract,j_card_sharp,j_ramen,j_constellation,j_burglar |
+| S1EP83UH | 1 | The Manacle | 99.3% | 差距≤5% | 4/4 | Flush 296、Two Pair 104、High Card 16、Three of a Kind 180 | j_crazy |
+| SFVD552U | 7 | Big Blind | 99.4% | 差距≤5% | 5/5 | Pair 18710、Pair 12039、Pair 11012、Pair 10429 | j_supernova,j_flash,j_scary_face,j_mystic_summit,j_ramen |
+| SQR7ZA99 | 6 | The Flint | 65.8% | 分数不足 | 5/5 | Straight 2200、Flush 7400、High Card 2574、High Card 8424、High Card 5712 | j_flash,j_misprint,j_walkie_talkie,j_card_sharp,j_crafty |
+| SRY5H88P | 7 | The Psychic | 60.7% | 分数不足 | 4/4 | Pair 11526、Pair 11448、Pair 10670、Pair 8856 | j_half,j_supernova,j_sly,j_blue_joker,j_green_joker |
+| TKX4AEZ1 | 4 | The Fish | 96.5% | 差距≤5% | 4/4 | Full House 3591、Pair 1632、High Card 1344、High Card 1344、Pair 1734 | j_crafty,j_baseball,j_square,j_sixth_sense,j_mystic_summit |
+| V7SAFS21 | 8 | Amber Acorn | 86.8% | 分数不足 | 1/4 | Pair 21037、Flush 18105、Pair 21037、Pair 26617 | ?,?,?,?,? |
+| VFUPD1TF | 8 | Violet Vessel | 39.0% | 不足一半 | 4/4 | Pair 29920、Pair 29484、Two Pair 30942、Pair 26568 | j_square,j_blue_joker,j_green_joker,j_trousers,j_abstract |
+| VJHSBDK9 | 8 | Violet Vessel | 57.9% | 分数不足 | 4/4 | Pair 53277、Pair 54351、Pair 54999、Flush 11160 | j_supernova,j_banner,j_green_joker,j_blackboard,j_blue_joker |
+| WCXFX8MG | 8 | Violet Vessel | 51.2% | 分数不足 | 0/0 | Straight 26678、Straight 22847、Pair 8305、Straight 20637、Straight 21705、Flush 10583、Straight 22333、Straight 20516 | j_four_fingers,j_blue_joker,j_abstract,j_ramen,j_burglar,j_lusty_joker |
+| WGYRXYGF | 6 | The Serpent | 95.7% | 差距≤5% | 5/5 | Pair 13224、Two Pair 8850、Pair 8160、Pair 8056 | j_green_joker,j_half,j_trousers,j_odd_todd,j_abstract |
+| WKBSG111 | 7 | Big Blind | 77.4% | 分数不足 | 4/4 | Pair 12258、Pair 12011、Flush 12812、High Card 3546 | j_abstract,j_sly,j_mystic_summit,j_ramen,j_blue_joker |
+| WKPSWNPP | 4 | The Water | 57.8% | 分数不足 | 0/0 | High Card 213、Straight 2406、Two Pair 2704、High Card 458 | j_supernova,j_crafty,j_misprint,j_ramen,j_droll |
+| XF9N1UXG | 4 | The Goad | 71.7% | 分数不足 | 0/0 | Pair 1326、Pair 1196、Pair 1044、Pair 848、High Card 362、Pair 891、Straight 1501 | j_ice_cream,j_baron,j_mystic_summit,j_mime,j_burglar |
+| XQ5XB9MC | 8 | Violet Vessel | 33.1% | 不足一半 | 5/5 | Pair 25179、Pair 25530、Pair 24521、Pair 24200 | j_green_joker,j_supernova,j_abstract,j_half,j_ice_cream |
+| ZP7QALZC | 5 | The Goad | 54.9% | 分数不足 | 4/4 | Pair 4860、Pair 3380、Pair 2850、High Card 987 | j_supernova,j_mystic_summit,j_odd_todd,j_smiley,j_photograph |

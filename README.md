@@ -6,7 +6,7 @@ Windows Steam 单人原版的实验性助手。默认只显示建议，F10 开�
 
 在源码仓库中先读[当前路线与会话交接](https://github.com/Tingnichui/balatro-hand-advisor/blob/main/docs/PLAN.md)，再查[实战与性能记录](https://github.com/Tingnichui/balatro-hand-advisor/blob/main/docs/PLAYTEST.md)和[模块边界](docs/ARCHITECTURE.md)。当前维护独立核心。仓库中的 `local-setup.ps1` 仍指向历史版本 v0.37.0-alpha，安装新核心请按下文操作。
 
-源码仓库的本地交接文件为 `docs/PLAN.md` 和 `docs/PLAYTEST.md`，未随 ZIP 打包。当前开发版调整了最终 Boss 前的购物估值，尚无该版的独立百局成绩。上一版（山峰版）白注红牌组固定回归 50/100，独立新种子 47/100，后者未达到单批 50 胜的验收线。两组都只能再用于回归。
+源码仓库的本地交接文件为 `docs/PLAN.md` 和 `docs/PLAYTEST.md`，未随 ZIP 打包。当前开发版 `066b10bf1de2` 调整了最终 Boss 前的购物估值与绯红之心下的弃牌保护。白注红牌组独立百局 49 胜，核分 4,211 手零越界，未达 50 胜验收线。上一版（山峰版）白注红牌组固定回归 50/100，独立新种子 47/100，后者未达到单批 50 胜的验收线。两组都只能再用于回归。
 
 ## 构建与安装
 
@@ -40,10 +40,10 @@ python -B tests/reports.py
 python -B tests/core.py "游戏目录/Balatro.exe"
 ```
 
-源码仓库中可直接核对最近四批报告，无需本机游戏或原始日志。输出的 `FAIL` 表示该批未满足验收条件，具体看胜场、有效局数和核分越界数。
+源码仓库中可直接核对以下五批报告，无需本机游戏或原始日志。输出的 `FAIL` 表示该批未满足验收条件，具体看胜场、有效局数和核分越界数。
 
 ```powershell
-python -B analysis/summarize.py analysis/optimized100.json analysis/summit_fixed100.json analysis/summit_control100.json analysis/summit_fresh100.json
+python -B analysis/summarize.py analysis/optimized100.json analysis/summit_fixed100.json analysis/summit_control100.json analysis/summit_fresh100.json analysis/heart_fresh100.json
 ```
 
 构建前保留一份基准版 `advisor.lua`，构建后运行下列命令。测试只读取本地游戏文件，不启动窗口。它对照 10 万组牌型、4 个搜索场景的完整决策和 3 种盲注下的 654 个计分结果，分别报告搜索和计分交替运行 7 次的耗时中位数。局部耗时不能直接换算成百局用时。
@@ -95,6 +95,8 @@ python -B analysis/replay.py "$run.json" $run "$run.md" --before analysis/summit
 新报告保存批次与单局墙钟时间、并发数和日志选项。含分段计时的报告另列主循环外、助手更新、快速模式额外推演和循环其余用时。旧报告无法补算这些分段。传入 `--trace` 时可额外指定 `--evidence`，按操作编号记录选牌时可见的牌面、剩余次数与已有备选描述，以及商店公开报价。背面牌写作问号。默认关闭，性能对照应保持两边选项一致。
 
 开启 `--evidence` 后，离店时还会记录商店已算出的主力牌型、战力、目标和风险判断。`replay.py` 自动汇总已确认离店、选关并与底注及目标匹配的下一关，列出预测达到目标 110% 仍失败的记录。跳关、重掷 Boss 和预测目标与入关目标不一致会使配对失效。历史日志缺失的预测不会回填。
+
+底注 8 遇到绯红之心时，`--evidence` 还会记录公开小丑状态、交易筛选和每步失效位置。可运行 `python -B analysis/heart.py local/heart-review1/LXQLDQUC.tsv` 筛查该局可负担的替换，传入 `--all` 展开全部可负担项。请将路径换成实际的日志。正差值表示模型预测增加，须与真实成交和过关结果分开看。`replay.py` 对含 `phases` 的报告按游戏状态汇总帧数、耗时和其中等待确认的部分。
 
 给 `replay.py` 同时传入 `--before` 和 `--before-traces` 可检查两批全部有终局记录的配对，包括胜负相同的局。对照要求各自的日志目录有匹配的 `build.txt`。另可离线汇总同一构建、相同速度模式的不同种子组，需保留本机逐局日志。
 

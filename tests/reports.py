@@ -7,11 +7,12 @@ from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
-from replay import compare, replay, report
+from replay import compare, replay, report, phase_report
 from summarize import summarize
 from losses import coverage, review
 from core_runs import timed_run
 from refresh import candidate
+from heart import review as heart_review
 
 
 def batch(n=100):
@@ -23,6 +24,32 @@ def batch(n=100):
 
 
 class Reports(unittest.TestCase):
+    def test_confirmation_time_is_a_subset(self):
+        phase = dict(frames=5, seconds=1.5, waiting=2, wait_seconds=0.75)
+        row = dict(phases={"SHOP": phase})
+        self.assertEqual(phase_report([{}]), [])
+        self.assertIn("| SHOP | 10 | 3.00 | 4 | 1.50 |", phase_report([row, {}, row]))
+        phase["waiting"] = 6
+        with self.assertRaises(ValueError):
+            phase_report([row])
+
+    def test_heart_review(self):
+        rows = [
+            "PUBLIC\t1\troster\t1\t0\t100000\tj_half/2/-/0/1/0",
+            "PUBLIC\t1\tswap\t-\t0\t7\tkeep\t0\t60\tPair\tFlush\tPair/60/Flush/30",
+            "PUBLIC\t1\tswap\t1/j_popcorn\t1\t4\tcompetitive\t5\t80\tPair\tFlush\tPair/80/Flush/25",
+            "ACTION\t1\tsell", "ACK\t1",
+            "PUBLIC\t2\tdisabled\t1/j_banner", "ACTION\t2\tdiscard", "ACK\t2",
+        ]
+        trades, drops = heart_review(rows)
+        self.assertEqual(drops, [("2", "1/j_banner")])
+        self.assertEqual(trades[0][6:], (20, 20, 20, -5))
+        with self.assertRaisesRegex(ValueError, "Unconfirmed"):
+            heart_review(rows[:-1])
+        rows[2] += ",Pair/80/Flush/25"
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            heart_review(rows)
+
     def test_two_hand_coverage(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)/"0.tsv"

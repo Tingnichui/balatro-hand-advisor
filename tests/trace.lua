@@ -51,5 +51,32 @@ for _,states in ipairs({{Big="Skipped"},{Big="Defeated",Boss="Defeated"},{Big="D
     BHA_trace(v,9,{kind="leave"},"leave")
     assert(#output==n+2)
 end
+g.round_resets.ante=8
+g.round_resets.blind_choices.Boss="bl_final_heart"
+g.round_resets.blind_states={Big="Defeated"}
+g.dollars=5
+g.modifiers={}
+local function joker(key,price)
+    return {facing="front",config={center={key=key,rarity=1}},ability={set="Joker",mult=4},
+        cost=price,sell_cost=2,can_sell_card=function() return true end}
+end
+local held,offer=joker("j_joker",2),joker("j_half",4)
+v.jokers={cards={held},config={card_limit=1}}
+v.shop_jokers.cards={hidden,offer}
+local pick=_CORE["src.market"].shop(v,0)
+local start=#output
+BHA_trace(v,10,pick,"shop")
+assert(output[start+1]:match("^PUBLIC\t10\troster\t1\t0\t300\tj_joker/2/"))
+assert(output[start+2]:match("^PUBLIC\t10\tswap\t%-\t0\t5\tkeep"))
+assert(output[start+3]:match("^PUBLIC\t10\tswap\t2/j_half\t1\t3\t"))
+assert(output[start+4]:match("^PUBLIC\t10\tshop"))
+assert(v.jokers.cards[1]==held and g.dollars==5 and offer.cost==4)
+v.STATE=1
+g.blind.name="Crimson Heart"
+held.debuff=true
+v.jokers.cards={hidden,held}
+start=#output
+BHA_trace(v,11,{kind="play"},"play")
+assert(output[start+1]=="PUBLIC\t11\tdisabled\t2/j_joker")
 print=original
 print("PASS: optional public trace, masked cards and shop offers")

@@ -102,6 +102,11 @@ function tactics.choose(live, tick, worlds, sample)
     local growth={}
     local protectDrops,summit=false,false
     for _,joker in ipairs(row) do
+        -- Heart rotates after a play. Discards spent while Banner is off still cost future chips.
+        if blind=="Crimson Heart" and joker.facing=="front" and joker.debuff and #row>1
+            and joker.config.center.key=="j_banner" and round.hands_left>1 then
+            protectDrops=true
+        end
         if joker.facing~="back" and not joker.debuff then
             local k=joker.config.center.key
             if k=="j_banner" or k=="j_green_joker" then protectDrops=true end

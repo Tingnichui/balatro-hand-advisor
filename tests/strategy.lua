@@ -164,6 +164,18 @@ do
     banner.ability.extra=500
     blind.chips=1000000
     assert(tactics.choose(G).kind=="play")
+    blind.name="Crimson Heart"
+    banner.debuff=true
+    G.jokers.cards={banner,ramen}
+    local original=G.hand.cards
+    G.hand.cards={hand[1],hand[2],hand[3],hand[4],hand[8]}
+    assert(tactics.choose(G).kind=="play")
+    g.current_round.hands_left=1
+    assert(tactics.choose(G).kind=="discard")
+    g.current_round.hands_left=4
+    G.jokers.cards={banner}
+    assert(tactics.choose(G).kind=="discard")
+    G.hand.cards=original
     G.jokers.cards,G.deck.cards={summit},deck
 end
 blind.name,blind.disabled="The Mouth",true
